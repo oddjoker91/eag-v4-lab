@@ -90,11 +90,12 @@ test("identifies signed-in channels from the current tab without the advanced se
 });
 
 function runHome({ type = "reload", pathname = "/", enabled = false,
-  signedIn = account, rejectFeed = false } = {}) {
+  signedIn = account, rejectFeed = false, deferPage = false } = {}) {
   const settings = enabled ? { [key]: true } : {};
   const attributes = new Map();
   const events = {};
   const location = { pathname };
+  let ready = !deferPage;
   class Element {
     children = [];
     setAttribute() {}
@@ -126,6 +127,7 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
     chrome: fakeChrome, location, AbortController,
     performance: { getEntriesByType: () => [{ type }] },
     document: {
+      get readyState() { return ready ? "complete" : "loading"; },
       documentElement: {
         setAttribute: (name, value) => attributes.set(name, value),
         removeAttribute: name => attributes.delete(name),
@@ -137,7 +139,10 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
     window: { addEventListener: (name, callback) => { events[name] = callback; } },
     MutationObserver: class { observe() {} disconnect() {} },
     YouTube: {
-      account: async () => signedIn,
+      account: async () => {
+        if (!ready) throw new Error("YouTube account bootstrap not loaded");
+        return signedIn;
+      },
       subscriptions: async () => {
         requestCount++;
         if (rejectFeed && requestCount === 1) throw new Error("offline");
@@ -147,6 +152,7 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
   });
   return {
     settings, attributes, browse, location, events,
+    ready() { ready = true; events.DOMContentLoaded?.(); },
     requests: () => requestCount,
     popup: message => new Promise(resolve => listener(message, { id: "extension" }, resolve)),
   };
@@ -196,4 +202,14 @@ test("failed feed stays filtered, retries, and clears when leaving Home", async 
   instance.location.pathname = "/";
   instance.events["yt-navigate-finish"]();
   assert.equal(instance.attributes.size, 0);
+});
+
+test("Home reload waits for YouTube account data before applying a saved opt-in", async () => {
+  const instance = runHome({ enabled: true, deferPage: true });
+  await flush();
+  assert.equal(instance.requests(), 0);
+  instance.ready();
+  await flush();
+  assert.equal(instance.requests(), 1);
+  assert.equal(instance.attributes.size, 1);
 });

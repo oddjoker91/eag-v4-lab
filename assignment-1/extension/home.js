@@ -92,6 +92,11 @@
       }
 
       root.setAttribute(mode, "");
+      // At document_start, YouTube's inline account configuration may not exist yet.
+      if (document.readyState === "loading") {
+        await new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+      }
+      if (!eligible || !isHome()) return;
       const account = await YouTube.account();
       if (!eligible || !isHome()) return;
       // Read again in case the switch changed while the account lookup was running.
