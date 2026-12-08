@@ -15,7 +15,7 @@ function display(result) {
   else if (result.state === "no-tab") status.textContent = "Open or reload a YouTube tab to use the filter.";
   else if (!result.enabled) status.textContent = "Off for this YouTube account.";
   else if (result.applied) status.textContent = "On for this Home page.";
-  else status.textContent = "On for this account. Reload YouTube Home to apply.";
+  else status.textContent = "On for this account. Open or reload YouTube Home to apply.";
 }
 
 async function send(message) {

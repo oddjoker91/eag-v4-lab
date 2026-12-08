@@ -4,7 +4,9 @@
   const mode = "data-subscriptions-only";
   const isHome = () => location.pathname === "/";
   const wasReloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
-  let eligible = wasReloaded && isHome();
+  let eligible = false;
+  let previousPath = location.pathname;
+  let activationId = 0;
   let activeAccount = null;
   let request;
   let panel;
@@ -18,6 +20,7 @@
   }
 
   function restore() {
+    activationId++;
     eligible = false;
     activeAccount = null;
     root.removeAttribute(mode);
@@ -83,9 +86,13 @@
   }
 
   async function activate() {
+    if (eligible || !isHome()) return;
+    eligible = true;
+    const id = ++activationId;
+    const stillCurrent = () => id === activationId && isHome();
     try {
       const settings = await chrome.storage.local.get(null);
-      if (!eligible || activeAccount || !isHome()) return;
+      if (!stillCurrent()) return;
       if (!Object.keys(settings).some(key => key.startsWith(prefix) && settings[key] === true)) {
         restore();
         return;
@@ -96,13 +103,13 @@
       if (document.readyState === "loading") {
         await new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
       }
-      if (!eligible || activeAccount || !isHome()) return;
+      if (!stillCurrent()) return;
       const account = await YouTube.account();
-      if (!eligible || activeAccount || !isHome()) return;
+      if (!stillCurrent()) return;
       // Read again in case the switch changed while the account lookup was running.
       const key = prefix + account;
       const saved = await chrome.storage.local.get(key);
-      if (!eligible || activeAccount || !isHome()) return;
+      if (!stillCurrent()) return;
       if (!account || !settings[key] || !saved[key]) {
         restore();
         return;
@@ -110,7 +117,7 @@
 
       showFeed(account);
     } catch {
-      if (!activeAccount) restore();
+      if (stillCurrent()) restore();
     }
   }
 
@@ -131,8 +138,22 @@
   }
 
   function checkLocation() {
-    if (eligible && !isHome()) restore();
+    const oldPath = previousPath;
+    previousPath = location.pathname;
+    if (!isHome()) {
+      if (eligible) restore();
+    } else if (oldPath !== "/") {
+      activate();
+    }
   }
+
+  document.addEventListener("click", event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !isHome()) return;
+    const link = event.target?.closest?.("a[href]");
+    if (!link || (link.target && link.target !== "_self")) return;
+    const destination = new URL(link.href, location.href);
+    if (destination.origin === location.origin && destination.pathname === "/") activate();
+  }, true);
 
   document.addEventListener("yt-navigate-finish", checkLocation);
   window.addEventListener("popstate", checkLocation);
@@ -177,5 +198,5 @@
     return true;
   });
 
-  if (eligible) activate();
+  if (wasReloaded) activate();
 })();

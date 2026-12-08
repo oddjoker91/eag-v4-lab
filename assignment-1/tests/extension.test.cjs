@@ -94,7 +94,10 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
   const settings = enabled ? { [key]: true } : {};
   const attributes = new Map();
   const events = {};
-  const location = { pathname };
+  const location = {
+    pathname, origin: "https://www.youtube.com",
+    get href() { return this.origin + this.pathname; },
+  };
   let ready = !deferPage;
   class Element {
     children = [];
@@ -124,7 +127,7 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
     runtime: { id: "extension", onMessage: { addListener: callback => { listener = callback; } } },
   };
   vm.runInNewContext(source("home.js"), {
-    chrome: fakeChrome, location, AbortController,
+    chrome: fakeChrome, location, AbortController, URL,
     performance: { getEntriesByType: () => [{ type }] },
     document: {
       get readyState() { return ready ? "complete" : "loading"; },
@@ -206,7 +209,9 @@ test("failed feed stays filtered, retries, and clears when leaving Home", async 
   assert.equal(instance.attributes.size, 0);
   instance.location.pathname = "/";
   instance.events["yt-navigate-finish"]();
-  assert.equal(instance.attributes.size, 0);
+  await flush();
+  assert.equal(instance.attributes.size, 1);
+  assert.equal(instance.requests(), 3);
 });
 
 test("Home reload waits for YouTube account data before applying a saved opt-in", async () => {
@@ -217,4 +222,25 @@ test("Home reload waits for YouTube account data before applying a saved opt-in"
   await flush();
   assert.equal(instance.requests(), 1);
   assert.equal(instance.attributes.size, 1);
+});
+
+test("YouTube Home navigation applies a saved opt-in and leaves off accounts alone", async () => {
+  for (const enabled of [true, false]) {
+    const instance = runHome({ pathname: "/watch", type: "navigate", enabled });
+    instance.location.pathname = "/";
+    instance.events["yt-navigate-finish"]();
+    await flush();
+    assert.equal(instance.requests(), Number(enabled));
+    assert.equal(instance.attributes.size, Number(enabled));
+  }
+});
+
+test("clicking Home on an already open Home page applies the saved setting", async () => {
+  const instance = runHome({ type: "navigate", enabled: true });
+  instance.events["yt-navigate-finish"]();
+  await flush();
+  assert.equal(instance.requests(), 0);
+  instance.events.click({ button: 0, target: { closest: () => ({ href: "/" }) } });
+  await flush();
+  assert.equal(instance.requests(), 1);
 });
