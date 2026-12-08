@@ -1,6 +1,6 @@
 # Subscriptions Only for YouTube
 
-A Chrome extension that replaces YouTube Home with recent regular uploads from your subscriptions after you opt in and reload Home.
+A Chrome extension that replaces YouTube Home with recent regular uploads from your subscriptions whenever you open Home after opting in.
 
 ## Install in Chrome
 
@@ -8,7 +8,7 @@ A Chrome extension that replaces YouTube Home with recent regular uploads from y
 2. Choose **Load unpacked** and select the `extension` folder in this project.
 3. Open YouTube and sign in. Open **Subscriptions Only for YouTube** from Chrome’s Extensions menu, turn on **Filter YouTube Home**, while on Home.
 
-The switch starts off and is saved separately for each YouTube channel in this Chrome profile. Turning it off restores Home immediately. Turning it on while you’re on Home applies the filter immediately. If you turn it on elsewhere, it applies when you return to Home or reload it. Signed-out browsing, search results, and watch pages behave normally.
+The switch starts off and is saved separately for each YouTube channel in this Chrome profile. Turning it off restores Home immediately. Turning it on while you’re on Home applies the filter immediately. If you turn it on elsewhere, it applies the next time you open Home, including on a fresh page load. Signed-out browsing, search results, and watch pages behave normally.
 
 The filtered Home reads the first batch of YouTube’s [Subscriptions feed](https://support.google.com/youtube/answer/4489286) in its existing order. It shows regular video cards with a duration and skips Shorts, live broadcasts, and upcoming premieres. Finished streams can appear as replays. The extension stores the opt-in locally and reads directly from YouTube using the current browser session. It has no backend and requires no API key. Account identification and video parsing depend on the format of YouTube’s signed-in pages.
 

@@ -3,7 +3,6 @@
   const root = document.documentElement;
   const mode = "data-subscriptions-only";
   const isHome = () => location.pathname === "/";
-  const wasReloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
   let eligible = false;
   let previousPath = location.pathname;
   let activationId = 0;
@@ -155,9 +154,13 @@
     if (destination.origin === location.origin && destination.pathname === "/") activate();
   }, true);
 
+  window.navigation?.addEventListener("currententrychange", checkLocation);
   document.addEventListener("yt-navigate-finish", checkLocation);
   window.addEventListener("popstate", checkLocation);
   window.addEventListener("pagehide", restore);
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) activate();
+  });
   document.addEventListener("visibilitychange", async () => {
     const account = activeAccount;
     if (document.hidden || !account) return;
@@ -198,5 +201,5 @@
     return true;
   });
 
-  if (wasReloaded) activate();
+  activate();
 })();

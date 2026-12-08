@@ -89,7 +89,7 @@ test("identifies signed-in channels from the current tab without the advanced se
     'ytcfg.set({"LOGGED_IN":false,"DATASYNC_ID":"100||"});' }] }), null);
 });
 
-function runHome({ type = "reload", pathname = "/", enabled = false,
+function runHome({ pathname = "/", enabled = false,
   signedIn = account, rejectFeed = false, deferPage = false } = {}) {
   const settings = enabled ? { [key]: true } : {};
   const attributes = new Map();
@@ -128,7 +128,6 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
   };
   vm.runInNewContext(source("home.js"), {
     chrome: fakeChrome, location, AbortController, URL,
-    performance: { getEntriesByType: () => [{ type }] },
     document: {
       get readyState() { return ready ? "complete" : "loading"; },
       documentElement: {
@@ -139,7 +138,10 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
       createElement: () => new Element(),
       addEventListener: (name, callback) => { events[name] = callback; },
     },
-    window: { addEventListener: (name, callback) => { events[name] = callback; } },
+    window: {
+      addEventListener: (name, callback) => { events[name] = callback; },
+      navigation: { addEventListener: (name, callback) => { events[name] = callback; } },
+    },
     MutationObserver: class { observe() {} disconnect() {} },
     YouTube: {
       account: async () => {
@@ -164,7 +166,7 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 test("the Home switch applies, restores and reapplies without a reload", async () => {
-  const instance = runHome({ type: "navigate" });
+  const instance = runHome();
   assert.equal((await instance.popup({ type: "get-subs-only" })).enabled, false);
   for (const enabled of [true, false, true]) {
     const result = await instance.popup({ type: "set-subs-only", account, enabled });
@@ -185,8 +187,8 @@ test("opting in on search saves the setting without filtering the page", async (
   assert.equal(instance.requests(), 0);
 });
 
-test("initial navigation, search, watch, signed-out and different accounts do not filter", async () => {
-  for (const options of [{ type: "navigate" }, { pathname: "/results" }, { pathname: "/watch" },
+test("search, watch, signed-out and different accounts do not filter", async () => {
+  for (const options of [{ pathname: "/results" }, { pathname: "/watch" },
     { signedIn: null }, { signedIn: otherAccount }]) {
     const instance = runHome({ enabled: true, ...options });
     await flush();
@@ -226,8 +228,9 @@ test("Home reload waits for YouTube account data before applying a saved opt-in"
 
 test("YouTube Home navigation applies a saved opt-in and leaves off accounts alone", async () => {
   for (const enabled of [true, false]) {
-    const instance = runHome({ pathname: "/watch", type: "navigate", enabled });
+    const instance = runHome({ pathname: "/watch", enabled });
     instance.location.pathname = "/";
+    instance.events.currententrychange();
     instance.events["yt-navigate-finish"]();
     await flush();
     assert.equal(instance.requests(), Number(enabled));
@@ -236,11 +239,30 @@ test("YouTube Home navigation applies a saved opt-in and leaves off accounts alo
 });
 
 test("clicking Home on an already open Home page applies the saved setting", async () => {
-  const instance = runHome({ type: "navigate", enabled: true });
+  const instance = runHome();
   instance.events["yt-navigate-finish"]();
   await flush();
   assert.equal(instance.requests(), 0);
+  instance.settings[key] = true;
   instance.events.click({ button: 0, target: { closest: () => ({ href: "/" }) } });
   await flush();
   assert.equal(instance.requests(), 1);
+});
+
+test("a full Home load after leaving a watch page applies the saved filter", async () => {
+  const home = runHome({ enabled: true });
+  await flush();
+  assert.equal(home.requests(), 1);
+  assert.equal(home.attributes.size, 1);
+});
+
+test("restoring a cached Home document applies the saved filter again", async () => {
+  const home = runHome({ enabled: true });
+  await flush();
+  home.events.pagehide();
+  assert.equal(home.attributes.size, 0);
+  home.events.pageshow({ persisted: true });
+  await flush();
+  assert.equal(home.requests(), 2);
+  assert.equal(home.attributes.size, 1);
 });
