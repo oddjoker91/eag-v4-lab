@@ -8,9 +8,13 @@
   <h1>Subscriptions Only</h1>
   <label>
     <span>Filter YouTube Home</span>
-    <input id="enabled" type="checkbox" role="switch" disabled>
+    <span class="switch">
+      <input id="enabled" type="checkbox" role="switch" disabled>
+      <span class="track" aria-hidden="true"></span>
+    </span>
   </label>
   <p id="status" role="status">Checking YouTube…</p>
+  <button id="retry" type="button" hidden>Retry</button>
 </main>
 <script src="popup.js"></script>
 </html>

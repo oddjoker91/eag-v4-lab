@@ -5,6 +5,8 @@ const YouTube = (() => {
   async function getPage(path, signal) {
     const url = new URL(path, location.origin);
     url.searchParams.set("hl", "en");
+    const authUser = new URL(location.href).searchParams.get("authuser");
+    if (authUser && /^\d+$/.test(authUser)) url.searchParams.set("authuser", authUser);
     const response = await fetch(url, {
       cache: "no-store",
       credentials: "same-origin",
@@ -35,6 +37,26 @@ const YouTube = (() => {
     if (typeof value === "string") return value;
     return value?.simpleText ?? value?.content ??
       value?.runs?.map(run => run.text).join("") ?? "";
+  }
+
+  async function account(page = document) {
+    for (const script of page.scripts) {
+      const config = script.textContent.match(/ytcfg\.set\(\s*(\{[\s\S]*?\})\s*\);/);
+      if (!config) continue;
+      let settings;
+      try {
+        settings = JSON.parse(config[1]);
+      } catch {
+        continue;
+      }
+      if (settings.LOGGED_IN === false) return null;
+      if (settings.LOGGED_IN === true && typeof settings.DATASYNC_ID === "string" &&
+          /^\d+\|\|\d*$/.test(settings.DATASYNC_ID)) {
+        const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(settings.DATASYNC_ID));
+        return "session-" + Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+      }
+    }
+    return readAccount(await getPage("/account_advanced"));
   }
 
   function readAccount(page) {
@@ -131,9 +153,7 @@ const YouTube = (() => {
   }
 
   return {
-    async account() {
-      return readAccount(await getPage("/account_advanced"));
-    },
+    account,
     async subscriptions(signal) {
       const page = await getPage("/feed/subscriptions", AbortSignal.any([signal, AbortSignal.timeout(12000)]));
       if (!page) throw new Error("YouTube signed out");

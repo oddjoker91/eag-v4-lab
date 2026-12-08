@@ -4,7 +4,7 @@ const { readFileSync } = require("node:fs");
 const vm = require("node:vm");
 
 const source = name => readFileSync(require.resolve("../extension/" + name), "utf8");
-const api = vm.runInNewContext(source("youtube.js") + "\nYouTube");
+const api = vm.runInNewContext(source("youtube.js") + "\nYouTube", { crypto: require("node:crypto").webcrypto, TextEncoder });
 const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"];
 const account = "UC" + "a".repeat(22);
 const otherAccount = "UC" + "b".repeat(22);
@@ -76,6 +76,17 @@ test("reads the advanced settings channel ID and recognizes signed-out redirects
   };
   assert.equal(api.readAccount(page), account);
   assert.equal(api.readAccount(null), null);
+});
+
+test("identifies signed-in channels from the current tab without the advanced settings page", async () => {
+  const tab = syncId => ({ scripts: [{ textContent:
+    'ytcfg.set({"LOGGED_IN":true,"DATASYNC_ID":' + JSON.stringify(syncId) + '});' }] });
+  const primary = await api.account(tab("100||"));
+  assert.match(primary, /^session-[a-f0-9]{64}$/);
+  assert.equal(await api.account(tab("100||")), primary);
+  assert.notEqual(await api.account(tab("200||100")), primary);
+  assert.equal(await api.account({ scripts: [{ textContent:
+    'ytcfg.set({"LOGGED_IN":false,"DATASYNC_ID":"100||"});' }] }), null);
 });
 
 function runHome({ type = "reload", pathname = "/", enabled = false,

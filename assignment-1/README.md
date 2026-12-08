@@ -12,6 +12,10 @@ The switch starts off and is saved separately for each YouTube channel in this C
 
 The filtered Home reads the first batch of YouTube’s [Subscriptions feed](https://support.google.com/youtube/answer/4489286) in its existing order. It shows regular video cards with a duration and skips Shorts, live broadcasts, and upcoming premieres. Finished streams can appear as replays. The extension stores the opt-in locally and reads directly from YouTube using the current browser session. It has no backend and requires no API key. Account identification and video parsing depend on the format of YouTube’s signed-in pages.
 
+## Update an existing install
+
+Extract the new ZIP over your existing extension files. On `chrome://extensions`, click **Reload** on the extension card, then refresh your YouTube tab. Turn the slider on again if you had opted in before version 1.0.1. The new version identifies accounts using the current YouTube session when available.
+
 ## Verify locally
 
 Run `node --test tests/extension.test.cjs` to check the feed parser and refresh behavior against fixtures. In Chrome, repeat the demo with a signed-in account that has both regular uploads and Shorts in its Subscriptions feed. Check that a different account starts off and signed-out Home works normally.

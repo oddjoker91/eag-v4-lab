@@ -11,5 +11,30 @@ label {
   border: 1px solid color-mix(in srgb, CanvasText 22%, Canvas);
   border-radius: 8px;
 }
-input { width: 20px; height: 20px; margin: 0; accent-color: #29798c; }
+label:has(input:enabled) { cursor: pointer; }
+.switch { position: relative; width: 44px; height: 26px; flex: none; }
+.switch input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.track {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #67717c;
+  pointer-events: none;
+}
+.track::before {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  content: "";
+  transform: translate(4px, 4px);
+  transition: transform 120ms ease;
+}
+input:checked + .track { background: #08785a; }
+input:checked + .track::before { transform: translate(22px, 4px); }
+input:focus-visible + .track { outline: 2px solid CanvasText; outline-offset: 3px; }
+input:disabled + .track { opacity: .5; }
+#retry { cursor: pointer; padding: 5px 12px; }
+@media (prefers-reduced-motion: reduce) { .track::before { transition: none; } }
 p { min-height: 2.9em; margin: 10px 0 0; }
