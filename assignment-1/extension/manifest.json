@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Subscriptions Only for YouTube",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Show regular uploads from your subscriptions on YouTube Home.",
   "permissions": [
     "storage"
@@ -11,6 +11,7 @@
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
+      "24": "icons/icon-24.png",
       "32": "icons/icon-32.png"
     }
   },
