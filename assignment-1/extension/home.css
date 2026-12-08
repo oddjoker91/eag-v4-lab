@@ -42,26 +42,20 @@ html[dark] #subscriptions-only-feed {
 }
 #subscriptions-only-feed .subs-only-row {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(78%, clamp(200px, 24%, 300px));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
+  gap: 18px 16px;
   margin: 0;
-  padding: 3px 3px 12px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 3px;
-  scrollbar-width: thin;
+  padding: 0;
   list-style: none;
 }
-#subscriptions-only-feed li { min-width: 0; scroll-snap-align: start; }
+#subscriptions-only-feed li { min-width: 0; }
 #subscriptions-only-feed a {
   display: block;
   color: var(--subscriptions-title);
   text-decoration: none;
   border-radius: 12px;
 }
-#subscriptions-only-feed a:focus-visible,
-#subscriptions-only-feed .subs-only-row:focus-visible {
+#subscriptions-only-feed a:focus-visible {
   outline: 2px solid var(--subscriptions-title);
   outline-offset: -2px;
 }

@@ -79,7 +79,6 @@
       const section = element("section", "", "subs-only-channel");
       const heading = element("h2", name);
       const grid = element("ul", "", "subs-only-row");
-      if (uploads.length > 1) grid.tabIndex = 0;
       grid.setAttribute("aria-label", name + " videos");
       for (const video of uploads) grid.append(videoCard(video));
       section.append(heading, grid);
