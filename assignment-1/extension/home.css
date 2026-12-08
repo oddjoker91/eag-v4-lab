@@ -30,6 +30,7 @@ html[dark] #subscriptions-only-feed {
   color: inherit;
   cursor: pointer;
 }
+#subscriptions-only-feed .subs-only-channel { container-type: inline-size; }
 #subscriptions-only-feed .subs-only-channel + .subs-only-channel {
   margin-top: 20px;
   padding-top: 18px;
@@ -43,12 +44,34 @@ html[dark] #subscriptions-only-feed {
 #subscriptions-only-feed .subs-only-row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
-  gap: 18px 16px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 #subscriptions-only-feed li { min-width: 0; }
+#subscriptions-only-feed .subs-only-row > li:nth-child(n + 2) { display: none; }
+
+/* Each threshold fits another 215px card and a 16px gap. */
+@container (min-width: 446px) {
+  #subscriptions-only-feed .subs-only-row > li:nth-child(2) { display: list-item; }
+}
+@container (min-width: 677px) {
+  #subscriptions-only-feed .subs-only-row > li:nth-child(3) { display: list-item; }
+}
+@container (min-width: 908px) {
+  #subscriptions-only-feed .subs-only-row > li:nth-child(4) { display: list-item; }
+}
+@container (min-width: 1139px) {
+  #subscriptions-only-feed .subs-only-row > li:nth-child(5) { display: list-item; }
+}
+@container (min-width: 1370px) {
+  #subscriptions-only-feed .subs-only-row > li:nth-child(6) { display: list-item; }
+}
+@container (min-width: 1601px) {
+  #subscriptions-only-feed .subs-only-row > li:nth-child(7) { display: list-item; }
+}
+
 #subscriptions-only-feed a {
   display: block;
   color: var(--subscriptions-title);
