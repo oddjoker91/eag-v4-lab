@@ -1,17 +1,38 @@
 {
   "manifest_version": 3,
   "name": "Subscriptions Only for YouTube",
-  "version": "1.1.2",
+  "version": "1.1.4",
   "description": "Show regular uploads from your subscriptions on YouTube Home.",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "action": {
     "default_title": "Subscriptions Only",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
-  "content_scripts": [{
-    "matches": ["https://www.youtube.com/*"],
-    "css": ["home.css"],
-    "js": ["youtube.js", "home.js"],
-    "run_at": "document_start"
-  }]
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "css": [
+        "home.css"
+      ],
+      "js": [
+        "youtube.js",
+        "home.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
 }
