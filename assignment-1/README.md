@@ -6,9 +6,9 @@ A Chrome extension that replaces YouTube Home with recent regular uploads from y
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Choose **Load unpacked** and select the `extension` folder in this project.
-3. Open YouTube and sign in. Open **Subscriptions Only for YouTube** from Chrome’s Extensions menu, turn on **Filter YouTube Home**, then reload Home.
+3. Open YouTube and sign in. Open **Subscriptions Only for YouTube** from Chrome’s Extensions menu, turn on **Filter YouTube Home**, while on Home.
 
-The switch starts off and is saved separately for each YouTube channel in this Chrome profile. Turning it off restores Home immediately. Turning it on waits for a browser reload of Home. Returning to Home through YouTube navigation uses the normal page until you reload. Signed-out browsing, search results, and watch pages behave normally.
+The switch starts off and is saved separately for each YouTube channel in this Chrome profile. Turning it off restores Home immediately. Turning it on while you’re on Home applies the filter immediately. If you turn it on elsewhere, it applies on your next browser reload of Home. Returning to Home through YouTube navigation uses the normal page until you reload. Signed-out browsing, search results, and watch pages behave normally.
 
 The filtered Home reads the first batch of YouTube’s [Subscriptions feed](https://support.google.com/youtube/answer/4489286) in its existing order. It shows regular video cards with a duration and skips Shorts, live broadcasts, and upcoming premieres. Finished streams can appear as replays. The extension stores the opt-in locally and reads directly from YouTube using the current browser session. It has no backend and requires no API key. Account identification and video parsing depend on the format of YouTube’s signed-in pages.
 
@@ -22,9 +22,9 @@ Run `node --test tests/extension.test.cjs` to check the feed parser and refresh 
 
 ## Assignment demo
 
-1. Start on regular YouTube Home. Open the extension and turn on the switch. Show that the current feed stays visible.
-2. Reload Home. Show the subscription uploads and a card’s channel. If your Subscriptions feed has a Shorts shelf, compare it with the filtered Home.
+1. Start on regular YouTube Home. Open the extension and turn on the switch. Show the filtered Home feed appear immediately.
+2. Reload Home to show the setting persists. Show the subscription uploads and a card’s channel. If your Subscriptions feed has a Shorts shelf, compare it with the filtered Home.
 3. Run a search and play a video to show normal YouTube behavior. Return to Home and reload, then turn the switch off to show normal Home immediately.
 4. Upload the recording to YouTube with a visibility that lets the reviewer open it, and verify the link in an incognito window.
 
-Suggested caption: “A Chrome extension that remembers my opt-in and shows subscription videos without Shorts when I reload YouTube Home.”
+Suggested caption: “A Chrome extension that remembers my opt-in and shows subscription videos without Shorts on YouTube Home.”

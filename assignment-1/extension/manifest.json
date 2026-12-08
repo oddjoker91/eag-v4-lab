@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Subscriptions Only for YouTube",
-  "version": "1.0.2",
-  "description": "Show regular uploads from your subscriptions when you refresh YouTube Home.",
+  "version": "1.0.3",
+  "description": "Show regular uploads from your subscriptions on YouTube Home.",
   "permissions": ["storage"],
   "action": {
     "default_title": "Subscriptions Only",

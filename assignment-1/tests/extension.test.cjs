@@ -160,21 +160,26 @@ function runHome({ type = "reload", pathname = "/", enabled = false,
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-test("opt-in waits for a subsequent Home reload and opt-out restores Home immediately", async () => {
-  const first = runHome();
-  assert.equal((await first.popup({ type: "get-subs-only" })).enabled, false);
-  await first.popup({ type: "set-subs-only", account, enabled: true });
-  await flush();
-  assert.equal(first.attributes.size, 0);
-  assert.equal(first.settings[key], true);
+test("the Home switch applies, restores and reapplies without a reload", async () => {
+  const instance = runHome({ type: "navigate" });
+  assert.equal((await instance.popup({ type: "get-subs-only" })).enabled, false);
+  for (const enabled of [true, false, true]) {
+    const result = await instance.popup({ type: "set-subs-only", account, enabled });
+    assert.equal(result.applied, enabled);
+    assert.equal(instance.attributes.size, Number(enabled));
+    assert.equal(instance.browse.children.length, Number(enabled));
+  }
+  assert.equal(instance.settings[key], true);
+  assert.equal(instance.requests(), 2);
+});
 
-  const reloaded = runHome({ enabled: true });
-  await flush();
-  assert.equal(reloaded.requests(), 1);
-  assert.equal(reloaded.browse.children[0].children[1].children.length, 1);
-  await reloaded.popup({ type: "set-subs-only", account, enabled: false });
-  assert.equal(reloaded.attributes.size, 0);
-  assert.equal(reloaded.browse.children.length, 0);
+test("opting in on search saves the setting without filtering the page", async () => {
+  const instance = runHome({ pathname: "/results" });
+  const result = await instance.popup({ type: "set-subs-only", account, enabled: true });
+  assert.equal(result.enabled, true);
+  assert.equal(result.applied, false);
+  assert.equal(instance.attributes.size, 0);
+  assert.equal(instance.requests(), 0);
 });
 
 test("initial navigation, search, watch, signed-out and different accounts do not filter", async () => {

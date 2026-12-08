@@ -85,7 +85,7 @@
   async function activate() {
     try {
       const settings = await chrome.storage.local.get(null);
-      if (!eligible || !isHome()) return;
+      if (!eligible || activeAccount || !isHome()) return;
       if (!Object.keys(settings).some(key => key.startsWith(prefix) && settings[key] === true)) {
         restore();
         return;
@@ -96,30 +96,38 @@
       if (document.readyState === "loading") {
         await new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
       }
-      if (!eligible || !isHome()) return;
+      if (!eligible || activeAccount || !isHome()) return;
       const account = await YouTube.account();
-      if (!eligible || !isHome()) return;
+      if (!eligible || activeAccount || !isHome()) return;
       // Read again in case the switch changed while the account lookup was running.
       const key = prefix + account;
       const saved = await chrome.storage.local.get(key);
-      if (!eligible || !isHome()) return;
+      if (!eligible || activeAccount || !isHome()) return;
       if (!account || !settings[key] || !saved[key]) {
         restore();
         return;
       }
 
-      activeAccount = account;
-      panel = element("section");
-      panel.id = "subscriptions-only-feed";
-      panel.setAttribute("aria-label", "Subscription videos");
-      observer = new MutationObserver(mount);
-      observer.observe(root, { childList: true, subtree: true, attributes: true,
-        attributeFilter: ["page-subtype", "hidden"] });
-      mount();
-      await loadFeed();
+      showFeed(account);
     } catch {
-      restore();
+      if (!activeAccount) restore();
     }
+  }
+
+  function showFeed(account) {
+    if (!isHome() || activeAccount === account) return;
+    restore();
+    eligible = true;
+    activeAccount = account;
+    root.setAttribute(mode, "");
+    panel = element("section");
+    panel.id = "subscriptions-only-feed";
+    panel.setAttribute("aria-label", "Subscription videos");
+    observer = new MutationObserver(mount);
+    observer.observe(root, { childList: true, subtree: true, attributes: true,
+      attributeFilter: ["page-subtype", "hidden"] });
+    mount();
+    loadFeed();
   }
 
   function checkLocation() {
@@ -150,10 +158,12 @@
     const key = prefix + account;
     if (message.type === "set-subs-only") {
       if (account !== message.account) return { state: "account-changed" };
-      if (message.enabled === true) await chrome.storage.local.set({ [key]: true });
-      else {
+      if (message.enabled === true) {
+        await chrome.storage.local.set({ [key]: true });
+        showFeed(account);
+      } else {
         await chrome.storage.local.remove(key);
-        if (activeAccount === account) restore();
+        if (eligible) restore();
       }
     }
     const saved = await chrome.storage.local.get(key);
