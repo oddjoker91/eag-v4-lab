@@ -2,6 +2,8 @@
 
 A Chrome extension that replaces YouTube Home with recent regular uploads from your subscriptions whenever you open Home after opting in.
 
+[Watch the demo on YouTube](https://www.youtube.com/watch?v=_orM6_OO_hs).
+
 ## Install in Chrome
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
