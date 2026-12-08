@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; }
+body { margin: 0; width: 280px; font: 14px/1.45 system-ui, sans-serif; }
+main { padding: 18px; }
+h1 { margin: 0 0 14px; font-size: 20px; letter-spacing: -.025em; }
+label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, CanvasText 22%, Canvas);
+  border-radius: 8px;
+}
+input { width: 20px; height: 20px; margin: 0; accent-color: #29798c; }
+p { min-height: 2.9em; margin: 10px 0 0; }

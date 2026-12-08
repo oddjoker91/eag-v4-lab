@@ -1,0 +1,52 @@
+html[data-subscriptions-only] ytd-page-manager > ytd-browse[page-subtype="home"] > :not(#subscriptions-only-feed) {
+  display: none !important;
+}
+
+#subscriptions-only-feed {
+  box-sizing: border-box;
+  max-width: 1800px;
+  margin: 0 auto;
+  padding: 28px clamp(16px, 3vw, 44px);
+  color: var(--yt-spec-text-primary, #181818);
+  font: 400 14px/1.45 Roboto, Arial, sans-serif;
+}
+#subscriptions-only-feed h1 { margin: 0 0 20px; font-size: 28px; }
+#subscriptions-only-feed p { margin: 4px 0; color: var(--yt-spec-text-secondary, #555); }
+#subscriptions-only-feed button {
+  margin-top: 12px;
+  padding: 8px 18px;
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+#subscriptions-only-feed .subs-only-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 26px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#subscriptions-only-feed a { display: block; color: inherit; text-decoration: none; }
+#subscriptions-only-feed a:hover h2 { text-decoration: underline; }
+#subscriptions-only-feed h2 { margin: 8px 0 0; font-size: 16px; line-height: 1.35; }
+#subscriptions-only-feed .subs-only-cover { position: relative; aspect-ratio: 16 / 9; }
+#subscriptions-only-feed img {
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--yt-spec-badge-chip-background, #ddd);
+}
+#subscriptions-only-feed .subs-only-duration {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #171717;
+  color: white;
+  font-size: 12px;
+}

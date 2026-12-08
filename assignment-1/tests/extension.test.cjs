@@ -1,0 +1,188 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const vm = require("node:vm");
+
+const source = name => readFileSync(require.resolve("../extension/" + name), "utf8");
+const api = vm.runInNewContext(source("youtube.js") + "\nYouTube");
+const ids = ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"];
+const account = "UC" + "a".repeat(22);
+const otherAccount = "UC" + "b".repeat(22);
+const key = "subscriptions-only:" + account;
+
+function classic(id, overrides = {}) {
+  return { richItemRenderer: { content: { videoRenderer: {
+    videoId: id,
+    navigationEndpoint: { watchEndpoint: { videoId: id } },
+    title: { runs: [{ text: "Regular upload" }] },
+    shortBylineText: { simpleText: "Example channel" },
+    lengthText: { simpleText: "12:35" },
+    ...overrides,
+  } } } };
+}
+
+function modern(id) {
+  return { richItemRenderer: { content: { lockupViewModel: {
+    contentId: id,
+    contentType: "LOCKUP_CONTENT_TYPE_VIDEO",
+    rendererContext: { commandContext: { onTap: {
+      innertubeCommand: { watchEndpoint: { videoId: id } },
+    } } },
+    metadata: { lockupMetadataViewModel: { title: { content: "Modern upload" } } },
+    contentImage: { thumbnailViewModel: { overlays: [{
+      thumbnailBottomOverlayViewModel: { badges: [{
+        thumbnailBadgeViewModel: { text: "3:42", badgeStyle: "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT" },
+      }] },
+    }] } },
+  } } } };
+}
+
+function feed(contents) {
+  return { contents: { twoColumnBrowseResultsRenderer: { tabs: [
+    { tabRenderer: { selected: true, content: { richGridRenderer: { contents } } } },
+  ] } } };
+}
+
+test("keeps ordered regular videos and replays, skipping Shorts, streams, premieres and shelves", () => {
+  const result = api.readFeed(feed([
+    classic(ids[0]),
+    classic(ids[1], { navigationEndpoint: { reelWatchEndpoint: { videoId: ids[1] } } }),
+    classic(ids[1], { thumbnailOverlays: [{ thumbnailOverlayTimeStatusRenderer: { style: "LIVE" } }] }),
+    classic(ids[1], { upcomingEventData: { startTime: "123" } }),
+    { richSectionRenderer: { content: { richShelfRenderer: { contents: [classic(ids[1])] } } } },
+    modern(ids[2]),
+    classic(ids[3], { badges: [{ metadataBadgeRenderer: { label: "Streamed yesterday" } }] }),
+    classic(ids[0]),
+  ]));
+  assert.deepEqual(Array.from(result, video => video.id), [ids[0], ids[2], ids[3]]);
+  assert.equal(result[1].duration, "3:42");
+});
+
+test("recognizes an empty feed and rejects an unavailable or signed-out feed", () => {
+  assert.equal(api.readFeed(feed([])).length, 0);
+  assert.throws(() => api.readFeed({}), /format unavailable/);
+  assert.throws(() => api.readFeed({
+    ...feed([]),
+    responseContext: { serviceTrackingParams: [{ params: [{ key: "logged_in", value: "0" }] }] },
+  }), /signed out/);
+});
+
+test("reads the advanced settings channel ID and recognizes signed-out redirects", () => {
+  const data = { settings: { title: { simpleText: "YouTube channel ID" }, value: account } };
+  const page = {
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    scripts: [{ textContent: "var ytInitialData = " + JSON.stringify(data) + ";" }],
+  };
+  assert.equal(api.readAccount(page), account);
+  assert.equal(api.readAccount(null), null);
+});
+
+function runHome({ type = "reload", pathname = "/", enabled = false,
+  signedIn = account, rejectFeed = false } = {}) {
+  const settings = enabled ? { [key]: true } : {};
+  const attributes = new Map();
+  const events = {};
+  const location = { pathname };
+  class Element {
+    children = [];
+    setAttribute() {}
+    prepend(node) { this.children.unshift(node); node.parentNode = this; }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    addEventListener(_, listener) { this.click = listener; }
+    remove() { this.parentNode.children = this.parentNode.children.filter(node => node !== this); }
+  }
+  const browse = new Element();
+  let requestCount = 0;
+  let listener;
+  let onStorage;
+  const fakeChrome = {
+    storage: {
+      local: {
+        get: async name => name ? { [name]: settings[name] } : { ...settings },
+        set: async changes => Object.assign(settings, changes),
+        remove: async name => {
+          delete settings[name];
+          onStorage({ [name]: {} }, "local");
+        },
+      },
+      onChanged: { addListener: callback => { onStorage = callback; } },
+    },
+    runtime: { id: "extension", onMessage: { addListener: callback => { listener = callback; } } },
+  };
+  vm.runInNewContext(source("home.js"), {
+    chrome: fakeChrome, location, AbortController,
+    performance: { getEntriesByType: () => [{ type }] },
+    document: {
+      documentElement: {
+        setAttribute: (name, value) => attributes.set(name, value),
+        removeAttribute: name => attributes.delete(name),
+      },
+      querySelector: () => browse,
+      createElement: () => new Element(),
+      addEventListener: (name, callback) => { events[name] = callback; },
+    },
+    window: { addEventListener: (name, callback) => { events[name] = callback; } },
+    MutationObserver: class { observe() {} disconnect() {} },
+    YouTube: {
+      account: async () => signedIn,
+      subscriptions: async () => {
+        requestCount++;
+        if (rejectFeed && requestCount === 1) throw new Error("offline");
+        return [{ id: ids[0], title: "Regular upload", duration: "12:35" }];
+      },
+    },
+  });
+  return {
+    settings, attributes, browse, location, events,
+    requests: () => requestCount,
+    popup: message => new Promise(resolve => listener(message, { id: "extension" }, resolve)),
+  };
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test("opt-in waits for a subsequent Home reload and opt-out restores Home immediately", async () => {
+  const first = runHome();
+  assert.equal((await first.popup({ type: "get-subs-only" })).enabled, false);
+  await first.popup({ type: "set-subs-only", account, enabled: true });
+  await flush();
+  assert.equal(first.attributes.size, 0);
+  assert.equal(first.settings[key], true);
+
+  const reloaded = runHome({ enabled: true });
+  await flush();
+  assert.equal(reloaded.requests(), 1);
+  assert.equal(reloaded.browse.children[0].children[1].children.length, 1);
+  await reloaded.popup({ type: "set-subs-only", account, enabled: false });
+  assert.equal(reloaded.attributes.size, 0);
+  assert.equal(reloaded.browse.children.length, 0);
+});
+
+test("initial navigation, search, watch, signed-out and different accounts do not filter", async () => {
+  for (const options of [{ type: "navigate" }, { pathname: "/results" }, { pathname: "/watch" },
+    { signedIn: null }, { signedIn: otherAccount }]) {
+    const instance = runHome({ enabled: true, ...options });
+    await flush();
+    assert.equal(instance.requests(), 0);
+    assert.equal(instance.attributes.size, 0);
+  }
+});
+
+test("failed feed stays filtered, retries, and clears when leaving Home", async () => {
+  const instance = runHome({ enabled: true, rejectFeed: true });
+  await flush();
+  assert.equal(instance.attributes.size, 1);
+  const panel = instance.browse.children[0];
+  assert.equal(panel.children[1].textContent, "Couldn’t load your subscriptions.");
+  await panel.children[2].click();
+  assert.equal(instance.requests(), 2);
+  assert.equal(panel.children[1].children.length, 1);
+  instance.location.pathname = "/results";
+  instance.events["yt-navigate-finish"]();
+  assert.equal(instance.attributes.size, 0);
+  instance.location.pathname = "/";
+  instance.events["yt-navigate-finish"]();
+  assert.equal(instance.attributes.size, 0);
+});

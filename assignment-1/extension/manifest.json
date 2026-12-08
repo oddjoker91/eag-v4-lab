@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Subscriptions Only for YouTube",
+  "version": "1.0.0",
+  "description": "Show regular uploads from your subscriptions when you refresh YouTube Home.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Subscriptions Only",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*"],
+    "css": ["home.css"],
+    "js": ["youtube.js", "home.js"],
+    "run_at": "document_start"
+  }]
+}

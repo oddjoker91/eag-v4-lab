@@ -1,0 +1,166 @@
+(() => {
+  const prefix = "subscriptions-only:";
+  const root = document.documentElement;
+  const mode = "data-subscriptions-only";
+  const isHome = () => location.pathname === "/";
+  const wasReloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
+  let eligible = wasReloaded && isHome();
+  let activeAccount = null;
+  let request;
+  let panel;
+  let observer;
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function restore() {
+    eligible = false;
+    activeAccount = null;
+    root.removeAttribute(mode);
+    request?.abort();
+    observer?.disconnect();
+    panel?.remove();
+  }
+
+  function mount() {
+    // The app may build or replace its Home renderer after the request begins.
+    const browse = document.querySelector("ytd-page-manager > ytd-browse[page-subtype='home']:not([hidden])");
+    if (eligible && isHome() && browse && panel.parentNode !== browse) browse.prepend(panel);
+  }
+
+  function status(message, retry = false) {
+    const text = element("p", message);
+    text.setAttribute("role", "status");
+    panel.replaceChildren(element("h1", "Subscriptions"), text);
+    if (retry) {
+      const button = element("button", "Retry");
+      button.addEventListener("click", loadFeed);
+      panel.append(button);
+    }
+  }
+
+  function render(videos) {
+    if (!videos.length) {
+      status("No recent regular uploads in your subscriptions.");
+      return;
+    }
+
+    const grid = element("ul", "", "subs-only-grid");
+    for (const video of videos) {
+      const card = element("li");
+      const link = element("a");
+      link.href = "/watch?v=" + video.id;
+      const cover = element("div", "", "subs-only-cover");
+      const image = element("img");
+      image.src = "https://i.ytimg.com/vi/" + video.id + "/hqdefault.jpg";
+      image.alt = "";
+      image.loading = "lazy";
+      cover.append(image, element("span", video.duration, "subs-only-duration"));
+      link.append(cover, element("h2", video.title));
+      if (video.channel) link.append(element("p", video.channel));
+      card.append(link);
+      grid.append(card);
+    }
+    panel.replaceChildren(element("h1", "Subscriptions"), grid);
+  }
+
+  async function loadFeed() {
+    if (!eligible || !activeAccount || !isHome()) return;
+    request?.abort();
+    const current = new AbortController();
+    request = current;
+    status("Loading subscription videos…");
+    try {
+      const videos = await YouTube.subscriptions(current.signal);
+      if (eligible && isHome() && !current.signal.aborted) render(videos);
+    } catch {
+      if (eligible && isHome() && !current.signal.aborted) status("Couldn’t load your subscriptions.", true);
+    }
+  }
+
+  async function activate() {
+    try {
+      const settings = await chrome.storage.local.get(null);
+      if (!eligible || !isHome()) return;
+      if (!Object.keys(settings).some(key => key.startsWith(prefix) && settings[key] === true)) {
+        restore();
+        return;
+      }
+
+      root.setAttribute(mode, "");
+      const account = await YouTube.account();
+      if (!eligible || !isHome()) return;
+      // Read again in case the switch changed while the account lookup was running.
+      const key = prefix + account;
+      const saved = await chrome.storage.local.get(key);
+      if (!eligible || !isHome()) return;
+      if (!account || !settings[key] || !saved[key]) {
+        restore();
+        return;
+      }
+
+      activeAccount = account;
+      panel = element("section");
+      panel.id = "subscriptions-only-feed";
+      panel.setAttribute("aria-label", "Subscription videos");
+      observer = new MutationObserver(mount);
+      observer.observe(root, { childList: true, subtree: true, attributes: true,
+        attributeFilter: ["page-subtype", "hidden"] });
+      mount();
+      await loadFeed();
+    } catch {
+      restore();
+    }
+  }
+
+  function checkLocation() {
+    if (eligible && !isHome()) restore();
+  }
+
+  document.addEventListener("yt-navigate-finish", checkLocation);
+  window.addEventListener("popstate", checkLocation);
+  window.addEventListener("pagehide", restore);
+  document.addEventListener("visibilitychange", async () => {
+    const account = activeAccount;
+    if (document.hidden || !account) return;
+    try {
+      if (await YouTube.account() !== account && activeAccount === account) restore();
+    } catch {
+      // A failed background check leaves the current feed available for retry.
+    }
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && activeAccount && changes[prefix + activeAccount]?.newValue === undefined &&
+        Object.hasOwn(changes, prefix + activeAccount)) restore();
+  });
+
+  async function handlePopup(message) {
+    const account = await YouTube.account();
+    if (!account) return { state: "signed-out" };
+    const key = prefix + account;
+    if (message.type === "set-subs-only") {
+      if (account !== message.account) return { state: "account-changed" };
+      if (message.enabled === true) await chrome.storage.local.set({ [key]: true });
+      else {
+        await chrome.storage.local.remove(key);
+        if (activeAccount === account) restore();
+      }
+    }
+    const saved = await chrome.storage.local.get(key);
+    return { state: "ready", account, enabled: saved[key] === true,
+      applied: activeAccount === account };
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (sender.id !== chrome.runtime.id || !["get-subs-only", "set-subs-only"].includes(message?.type)) return;
+    handlePopup(message).then(respond, () => respond({ state: "unavailable" }));
+    return true;
+  });
+
+  if (eligible) activate();
+})();

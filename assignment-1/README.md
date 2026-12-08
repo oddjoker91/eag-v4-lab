@@ -1,0 +1,26 @@
+# Subscriptions Only for YouTube
+
+A Chrome extension that replaces YouTube Home with recent regular uploads from your subscriptions after you opt in and reload Home.
+
+## Install in Chrome
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Choose **Load unpacked** and select the `extension` folder in this project.
+3. Open YouTube and sign in. Open **Subscriptions Only for YouTube** from Chrome’s Extensions menu, turn on **Filter YouTube Home**, then reload Home.
+
+The switch starts off and is saved separately for each YouTube channel in this Chrome profile. Turning it off restores Home immediately. Turning it on waits for a browser reload of Home. Returning to Home through YouTube navigation uses the normal page until you reload. Signed-out browsing, search results, and watch pages behave normally.
+
+The filtered Home reads the first batch of YouTube’s [Subscriptions feed](https://support.google.com/youtube/answer/4489286) in its existing order. It shows regular video cards with a duration and skips Shorts, live broadcasts, and upcoming premieres. Finished streams can appear as replays. The extension stores the opt-in locally and reads directly from YouTube using the current browser session. It has no backend and requires no API key. Account identification and video parsing depend on the format of YouTube’s signed-in pages.
+
+## Verify locally
+
+Run `node --test tests/extension.test.cjs` to check the feed parser and refresh behavior against fixtures. In Chrome, repeat the demo with a signed-in account that has both regular uploads and Shorts in its Subscriptions feed. Check that a different account starts off and signed-out Home works normally.
+
+## Assignment demo
+
+1. Start on regular YouTube Home. Open the extension and turn on the switch. Show that the current feed stays visible.
+2. Reload Home. Show the subscription uploads and a card’s channel. If your Subscriptions feed has a Shorts shelf, compare it with the filtered Home.
+3. Run a search and play a video to show normal YouTube behavior. Return to Home and reload, then turn the switch off to show normal Home immediately.
+4. Upload the recording to YouTube with a visibility that lets the reviewer open it, and verify the link in an incognito window.
+
+Suggested caption: “A Chrome extension that remembers my opt-in and shows subscription videos without Shorts when I reload YouTube Home.”
