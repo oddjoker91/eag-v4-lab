@@ -4,14 +4,21 @@ html[data-subscriptions-only] ytd-page-manager > ytd-browse[page-subtype="home"]
 
 #subscriptions-only-feed {
   box-sizing: border-box;
+  width: 100%;
   max-width: 1800px;
   margin: 0 auto;
   padding: 28px clamp(16px, 3vw, 44px);
-  color: var(--yt-spec-text-primary, #181818);
+  --subscriptions-title: #181818;
+  --subscriptions-secondary: #555;
+  color: var(--subscriptions-title);
   font: 400 14px/1.45 Roboto, Arial, sans-serif;
 }
+html[dark] #subscriptions-only-feed {
+  --subscriptions-title: #f1f1f1;
+  --subscriptions-secondary: #b3b3b3;
+}
 #subscriptions-only-feed h1 { margin: 0 0 20px; font-size: 28px; }
-#subscriptions-only-feed p { margin: 4px 0; color: var(--yt-spec-text-secondary, #555); }
+#subscriptions-only-feed p { margin: 4px 0; color: var(--subscriptions-secondary); }
 #subscriptions-only-feed button {
   margin-top: 12px;
   padding: 8px 18px;
@@ -29,9 +36,9 @@ html[data-subscriptions-only] ytd-page-manager > ytd-browse[page-subtype="home"]
   padding: 0;
   list-style: none;
 }
-#subscriptions-only-feed a { display: block; color: inherit; text-decoration: none; }
+#subscriptions-only-feed a { display: block; color: var(--subscriptions-title); text-decoration: none; }
 #subscriptions-only-feed a:hover h2 { text-decoration: underline; }
-#subscriptions-only-feed h2 { margin: 8px 0 0; font-size: 16px; line-height: 1.35; }
+#subscriptions-only-feed h2 { margin: 8px 0 0; font-size: 16px; line-height: 1.35; color: var(--subscriptions-title); }
 #subscriptions-only-feed .subs-only-cover { position: relative; aspect-ratio: 16 / 9; }
 #subscriptions-only-feed img {
   width: 100%;
