@@ -37,12 +37,27 @@
   function status(message, retry = false) {
     const text = element("p", message);
     text.setAttribute("role", "status");
-    panel.replaceChildren(element("h1", "Subscriptions"), text);
+    panel.replaceChildren(element("h1", "Your subscriptions"), text);
     if (retry) {
       const button = element("button", "Retry");
       button.addEventListener("click", loadFeed);
       panel.append(button);
     }
+  }
+
+  function videoCard(video) {
+    const card = element("li");
+    const link = element("a");
+    link.href = "/watch?v=" + video.id;
+    const cover = element("div", "", "subs-only-cover");
+    const image = element("img");
+    image.src = "https://i.ytimg.com/vi/" + video.id + "/hqdefault.jpg";
+    image.alt = "";
+    image.loading = "lazy";
+    cover.append(image, element("span", video.duration, "subs-only-duration"));
+    link.append(cover, element("h3", video.title));
+    card.append(link);
+    return card;
   }
 
   function render(videos) {
@@ -51,23 +66,26 @@
       return;
     }
 
-    const grid = element("ul", "", "subs-only-grid");
+    const channels = new Map();
     for (const video of videos) {
-      const card = element("li");
-      const link = element("a");
-      link.href = "/watch?v=" + video.id;
-      const cover = element("div", "", "subs-only-cover");
-      const image = element("img");
-      image.src = "https://i.ytimg.com/vi/" + video.id + "/hqdefault.jpg";
-      image.alt = "";
-      image.loading = "lazy";
-      cover.append(image, element("span", video.duration, "subs-only-duration"));
-      link.append(cover, element("h2", video.title));
-      if (video.channel) link.append(element("p", video.channel));
-      card.append(link);
-      grid.append(card);
+      const key = video.channelId ?? video.channel;
+      if (!channels.has(key)) channels.set(key, []);
+      channels.get(key).push(video);
     }
-    panel.replaceChildren(element("h1", "Subscriptions"), grid);
+
+    const sections = [];
+    for (const uploads of channels.values()) {
+      const name = uploads[0].channel || "Channel unavailable";
+      const section = element("section", "", "subs-only-channel");
+      const heading = element("h2", name);
+      const grid = element("ul", "", "subs-only-row");
+      if (uploads.length > 1) grid.tabIndex = 0;
+      grid.setAttribute("aria-label", name + " videos");
+      for (const video of uploads) grid.append(videoCard(video));
+      section.append(heading, grid);
+      sections.push(section);
+    }
+    panel.replaceChildren(element("h1", "Your subscriptions"), ...sections);
   }
 
   async function loadFeed() {

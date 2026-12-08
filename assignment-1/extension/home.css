@@ -7,17 +7,19 @@ html[data-subscriptions-only] ytd-page-manager > ytd-browse[page-subtype="home"]
   width: 100%;
   max-width: 1800px;
   margin: 0 auto;
-  padding: 28px clamp(16px, 3vw, 44px);
+  padding: 64px clamp(16px, 3vw, 44px) 32px;
   --subscriptions-title: #181818;
   --subscriptions-secondary: #555;
+  --subscriptions-divider: #d6d6d6;
   color: var(--subscriptions-title);
   font: 400 14px/1.45 Roboto, Arial, sans-serif;
 }
 html[dark] #subscriptions-only-feed {
   --subscriptions-title: #f1f1f1;
   --subscriptions-secondary: #b3b3b3;
+  --subscriptions-divider: #333;
 }
-#subscriptions-only-feed h1 { margin: 0 0 20px; font-size: 28px; }
+#subscriptions-only-feed h1 { margin: 0 0 26px; font-size: 28px; line-height: 1.25; }
 #subscriptions-only-feed p { margin: 4px 0; color: var(--subscriptions-secondary); }
 #subscriptions-only-feed button {
   margin-top: 12px;
@@ -28,17 +30,48 @@ html[dark] #subscriptions-only-feed {
   color: inherit;
   cursor: pointer;
 }
-#subscriptions-only-feed .subs-only-grid {
+#subscriptions-only-feed .subs-only-channel + .subs-only-channel {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--subscriptions-divider);
+}
+#subscriptions-only-feed h2 {
+  margin: 0 0 12px;
+  font-size: 19px;
+  line-height: 1.3;
+}
+#subscriptions-only-feed .subs-only-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 26px 16px;
+  grid-auto-flow: column;
+  grid-auto-columns: min(78%, clamp(200px, 24%, 300px));
+  gap: 16px;
   margin: 0;
-  padding: 0;
+  padding: 3px 3px 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 3px;
+  scrollbar-width: thin;
   list-style: none;
 }
-#subscriptions-only-feed a { display: block; color: var(--subscriptions-title); text-decoration: none; }
-#subscriptions-only-feed a:hover h2 { text-decoration: underline; }
-#subscriptions-only-feed h2 { margin: 8px 0 0; font-size: 16px; line-height: 1.35; color: var(--subscriptions-title); }
+#subscriptions-only-feed li { min-width: 0; scroll-snap-align: start; }
+#subscriptions-only-feed a {
+  display: block;
+  color: var(--subscriptions-title);
+  text-decoration: none;
+  border-radius: 12px;
+}
+#subscriptions-only-feed a:focus-visible,
+#subscriptions-only-feed .subs-only-row:focus-visible {
+  outline: 2px solid var(--subscriptions-title);
+  outline-offset: -2px;
+}
+#subscriptions-only-feed a:hover h3 { text-decoration: underline; }
+#subscriptions-only-feed h3 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
 #subscriptions-only-feed .subs-only-cover { position: relative; aspect-ratio: 16 / 9; }
 #subscriptions-only-feed img {
   width: 100%;

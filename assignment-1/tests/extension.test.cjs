@@ -90,7 +90,8 @@ test("identifies signed-in channels from the current tab without the advanced se
 });
 
 function runHome({ pathname = "/", enabled = false,
-  signedIn = account, rejectFeed = false, deferPage = false } = {}) {
+  signedIn = account, rejectFeed = false, deferPage = false,
+  videos = [{ id: ids[0], title: "Regular upload", duration: "12:35" }] } = {}) {
   const settings = enabled ? { [key]: true } : {};
   const attributes = new Map();
   const events = {};
@@ -151,7 +152,7 @@ function runHome({ pathname = "/", enabled = false,
       subscriptions: async () => {
         requestCount++;
         if (rejectFeed && requestCount === 1) throw new Error("offline");
-        return [{ id: ids[0], title: "Regular upload", duration: "12:35" }];
+        return videos;
       },
     },
   });
@@ -205,7 +206,7 @@ test("failed feed stays filtered, retries, and clears when leaving Home", async 
   assert.equal(panel.children[1].textContent, "Couldn’t load your subscriptions.");
   await panel.children[2].click();
   assert.equal(instance.requests(), 2);
-  assert.equal(panel.children[1].children.length, 1);
+  assert.equal(panel.children[1].children[1].children.length, 1);
   instance.location.pathname = "/results";
   instance.events["yt-navigate-finish"]();
   assert.equal(instance.attributes.size, 0);
@@ -265,4 +266,20 @@ test("restoring a cached Home document applies the saved filter again", async ()
   await flush();
   assert.equal(home.requests(), 2);
   assert.equal(home.attributes.size, 1);
+});
+
+test("groups uploads into channel rows while keeping feed order", async () => {
+  const videos = [
+    { id: ids[0], title: "Newest A", channel: "Channel A", duration: "2:03" },
+    { id: ids[1], title: "Newest B", channel: "Channel B", duration: "3:04" },
+    { id: ids[2], title: "Older A", channel: "Channel A", duration: "4:05" },
+  ];
+  const home = runHome({ enabled: true, videos });
+  await flush();
+  const [, first, second] = home.browse.children[0].children;
+  assert.equal(first.children[0].textContent, "Channel A");
+  assert.equal(second.children[0].textContent, "Channel B");
+  const titles = row => row.children[1].children.map(card => card.children[0].children[1].textContent);
+  assert.deepEqual(titles(first), ["Newest A", "Older A"]);
+  assert.deepEqual(titles(second), ["Newest B"]);
 });

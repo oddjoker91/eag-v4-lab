@@ -114,8 +114,11 @@ const YouTube = (() => {
     const rows = metadata?.metadata?.contentMetadataViewModel?.metadataRows;
     const title = label(classic?.title ?? metadata?.title);
     if (!title) return null;
-    const channel = label(classic?.ownerText ?? classic?.shortBylineText ?? rows?.[0]?.metadataParts?.[0]?.text);
-    return { id, title, channel, duration };
+    const byline = classic?.ownerText ?? classic?.shortBylineText ?? rows?.[0]?.metadataParts?.[0]?.text;
+    const channel = label(byline);
+    const browseId = [...objects(byline)].find(node => channelId.test(node.browseEndpoint?.browseId ?? ""))
+      ?.browseEndpoint.browseId;
+    return { id, title, channel, channelId: browseId, duration };
   }
 
   function* feedItems(container) {
