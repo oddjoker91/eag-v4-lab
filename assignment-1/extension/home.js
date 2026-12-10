@@ -18,11 +18,11 @@
     return node;
   }
 
-  function restore() {
+  function restore({ keepHomeHidden = false } = {}) {
     activationId++;
     eligible = false;
     activeAccount = null;
-    root.removeAttribute(mode);
+    if (!keepHomeHidden) root.removeAttribute(mode);
     request?.abort();
     observer?.disconnect();
     panel?.remove();
@@ -157,7 +157,9 @@
     const oldPath = previousPath;
     previousPath = location.pathname;
     if (!isHome()) {
-      if (eligible) restore();
+      // YouTube updates the URL before it hides the outgoing Home renderer.
+      // Keep its recommendations masked while the destination takes over.
+      if (eligible) restore({ keepHomeHidden: true });
     } else if (oldPath !== "/") {
       activate();
     }

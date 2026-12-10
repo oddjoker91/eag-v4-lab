@@ -198,7 +198,7 @@ test("search, watch, signed-out and different accounts do not filter", async () 
   }
 });
 
-test("failed feed stays filtered, retries, and clears when leaving Home", async () => {
+test("failed feed stays filtered, retries, and removes its panel when leaving Home", async () => {
   const instance = runHome({ enabled: true, rejectFeed: true });
   await flush();
   assert.equal(instance.attributes.size, 1);
@@ -209,7 +209,7 @@ test("failed feed stays filtered, retries, and clears when leaving Home", async 
   assert.equal(panel.children[1].children[1].children.length, 1);
   instance.location.pathname = "/results";
   instance.events["yt-navigate-finish"]();
-  assert.equal(instance.attributes.size, 0);
+  assert.equal(instance.browse.children.length, 0);
   instance.location.pathname = "/";
   instance.events["yt-navigate-finish"]();
   await flush();
@@ -282,4 +282,14 @@ test("groups uploads into channel rows while keeping feed order", async () => {
   const titles = row => row.children[1].children.map(card => card.children[0].children[1].textContent);
   assert.deepEqual(titles(first), ["Newest A", "Older A"]);
   assert.deepEqual(titles(second), ["Newest B"]);
+});
+
+test("leaving filtered Home keeps the old recommendations hidden during navigation", async () => {
+  const home = runHome({ enabled: true });
+  await flush();
+  home.location.pathname = "/@ExampleChannel";
+  home.events.currententrychange();
+  assert.equal(home.attributes.has("data-subscriptions-only"), true);
+  assert.equal(home.browse.children.length, 0);
+  assert.equal(home.requests(), 1);
 });
