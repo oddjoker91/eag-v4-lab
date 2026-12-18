@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { createTopicServer, groupTopics, validateReply } from "./server.mjs";
-import { matchTopic, topicCacheKey } from "./extension/topic-engine.mjs";
+import { matchTopic, searchCacheKey, topicCacheKey } from "./extension/topic-engine.mjs";
 
 const videos = [
   { id: 1, title: "Build a FastAPI endpoint" },
@@ -88,4 +88,11 @@ test("search emits each card only after its full ID arrives", async () => {
     assert.deepEqual(received.map(event => event.id), [12, 1]);
   }, event => received.push(event));
   assert.deepEqual(received.at(-1).topics, [{ label: "Travel", videoIds: [12, 1] }]);
+});
+
+test("repeated search keys ignore case and extra spaces but remain separate by account", async () => {
+  const cached = await searchCacheKey("account-a", "Local  Compute");
+  assert.equal(cached, await searchCacheKey("account-a", " local compute "));
+  assert.notEqual(cached, await searchCacheKey("account-b", "local compute"));
+  assert.notEqual(cached, await searchCacheKey("account-a", "compute"));
 });

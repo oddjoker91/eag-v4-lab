@@ -72,26 +72,28 @@ const SubscriptionTopics = (() => {
     const dismiss = makeElement("button", "×");
     dismiss.type = "button";
     dismiss.setAttribute("aria-label", "Clear search results");
-    resultLabel.append(heading, dismiss);
+    const refresh = makeElement("button", "Refresh results");
+    refresh.type = "button";
+    refresh.hidden = true;
+    resultLabel.append(heading, refresh, dismiss);
     results.append(resultLabel, grid);
     results.hidden = true;
     controls.append(form, disclosure, status, results);
 
     const candidates = [...videos].sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
     const byId = new Map(candidates.map((video, index) => [index + 1, video]));
-    const titles = [...byId].map(([id, video]) => ({ id, title: video.title.slice(0, 300) }));
+    const snapshots = candidates.map(({ id, title, duration }) => ({ id, title, duration }));
 
     function clearResults() {
       grid.replaceChildren();
       results.hidden = true;
+      refresh.hidden = true;
     }
 
-    form.addEventListener("submit", event => {
-      event.preventDefault();
-      const topic = input.value.trim();
+    function search(topic, bypassCache = false) {
       if (!topic || apply.disabled) return;
 
-      apply.disabled = dismiss.disabled = true;
+      apply.disabled = dismiss.disabled = refresh.disabled = true;
       clearResults();
       heading.textContent = "Results for “" + topic + "”";
       status.textContent = "Finding matching videos…";
@@ -120,22 +122,27 @@ const SubscriptionTopics = (() => {
         }
         clearResults();
         if (event.type === "result") {
-          const matches = event.topics[0]?.videoIds ?? [];
-          for (const id of matches) {
-            const video = byId.get(id);
+          const matches = event.videos;
+          for (const video of matches) {
             const card = videoCard(video);
             grid.append(card);
             void attachFeedback(card, video, topic, account, makeElement);
           }
-          results.hidden = !matches.length;
-          status.textContent = matches.length
+          results.hidden = false;
+          refresh.hidden = false;
+          refresh.onclick = () => {
+            input.value = topic;
+            search(topic, true);
+          };
+          const summary = matches.length
             ? matches.length + (matches.length === 1 ? " match" : " matches")
             : "No matching videos in these uploads.";
+          status.textContent = event.cached ? "Saved results · " + summary : summary;
         } else {
           status.textContent = event.message;
         }
         finished = true;
-        apply.disabled = dismiss.disabled = false;
+        apply.disabled = dismiss.disabled = refresh.disabled = false;
         signal.removeEventListener("abort", cancel);
         port.disconnect();
       });
@@ -144,9 +151,14 @@ const SubscriptionTopics = (() => {
         if (signal.aborted || finished) return;
         clearResults();
         status.textContent = "The search ended. Try again.";
-        apply.disabled = dismiss.disabled = false;
+        apply.disabled = dismiss.disabled = refresh.disabled = false;
       });
-      port.postMessage({ topic, videos: titles });
+      port.postMessage({ topic, account, candidates: snapshots, refresh: bypassCache });
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      search(input.value.trim());
     });
     dismiss.addEventListener("click", () => {
       input.value = "";

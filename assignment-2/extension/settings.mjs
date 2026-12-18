@@ -44,24 +44,23 @@ export async function readSavedTopics(key) {
   return entries?.find(entry => entry.key === key)?.topics;
 }
 
-export async function saveTopics(key, topics) {
+export function readSearchResults(key) {
+  return readRecord(key);
+}
+
+export async function saveSearchResults(key, videos, refresh) {
   const db = await connect();
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction("settings", "readwrite");
       const store = transaction.objectStore("settings");
-      let saved = topics;
+      let saved = videos;
       transaction.oncomplete = () => resolve(saved);
       transaction.onabort = () => reject(transaction.error);
-      const request = store.get("topic-results");
+      const request = store.get(key);
       request.onsuccess = () => {
-        const entries = request.result ?? [];
-        const existing = entries.find(entry => entry.key === key);
-        if (existing) {
-          saved = existing.topics;
-          return;
-        }
-        store.put([{ key, topics }, ...entries.slice(0, 23)], "topic-results");
+        if (!refresh && request.result !== undefined) saved = request.result;
+        else store.put(videos, key);
       };
     });
   } finally {

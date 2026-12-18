@@ -1,6 +1,6 @@
-import { chosenTopicSchema, matchTopic, topicCacheKey, validTopic, validVideos } from "./topic-engine.mjs";
+import { chosenTopicSchema, matchTopic, searchCacheKey, topicCacheKey, validTopic, validVideos } from "./topic-engine.mjs";
 import { providers, streamTopics } from "./providers.mjs";
-import { readSavedTopics, readSettings, saveTopics } from "./settings.mjs";
+import { readSavedTopics, readSearchResults, readSettings, saveSearchResults } from "./settings.mjs";
 
 chrome.runtime.onConnect.addListener(port => {
   if (port.name !== "subscription-topics" || port.sender?.id !== chrome.runtime.id ||
@@ -16,18 +16,40 @@ chrome.runtime.onConnect.addListener(port => {
       if (!controller.signal.aborted) port.postMessage(event);
     };
     try {
-      const { topic, videos } = message ?? {};
+      const { topic, account, candidates, refresh } = message ?? {};
       if (!validTopic(topic)) throw new Error("Enter a topic of up to 60 characters.");
-      if (!validVideos(videos, Infinity)) throw new Error("Couldn’t read the video titles. Refresh YouTube and try again.");
+      if (typeof account !== "string" || !/^(?:UC[\w-]{22}|session-[a-f0-9]{64})$/.test(account)) {
+        throw new Error("Couldn’t identify this YouTube account. Refresh YouTube and try again.");
+      }
+      const cacheKey = await searchCacheKey(account, topic);
+      if (refresh !== true) {
+        const saved = await readSearchResults(cacheKey);
+        if (saved !== undefined) {
+          send({ type: "result", videos: saved, cached: true });
+          return;
+        }
+      }
+      if (!Array.isArray(candidates) || candidates.some(video => typeof video?.id !== "string" ||
+          !/^[\w-]{11}$/.test(video.id) || typeof video.title !== "string" ||
+          typeof video.duration !== "string" || !/^\d+(?::\d{2}){1,2}$/.test(video.duration))) {
+        throw new Error("Couldn’t read the loaded videos. Refresh YouTube and try again.");
+      }
+      const videos = candidates.map((video, index) => ({ id: index + 1, title: video.title.slice(0, 300) }));
+      if (!validVideos(videos, Infinity)) throw new Error("Couldn’t read the loaded videos. Refresh YouTube and try again.");
       const { provider, keys } = await readSettings();
+      const model = providers[provider].model;
+      if (refresh !== true) {
+        const previousKey = await topicCacheKey(provider, model, videos, topic);
+        const previous = await readSavedTopics(previousKey);
+        const ids = previous?.[0]?.videoIds ?? [];
+        if (previous && ids.every(id => candidates[id - 1])) {
+          const saved = await saveSearchResults(cacheKey, ids.map(id => candidates[id - 1]), false);
+          send({ type: "result", videos: saved, cached: true });
+          return;
+        }
+      }
       const key = keys[provider];
       if (!key) throw new Error("Open the extension popup, choose a provider, and save your API key.");
-      const cacheKey = await topicCacheKey(provider, providers[provider].model, videos, topic);
-      const saved = await readSavedTopics(cacheKey);
-      if (saved) {
-        send({ type: "result", topics: saved, cached: true });
-        return;
-      }
       if (controller.signal.aborted) return;
       send({ type: "provider", label: providers[provider].label });
       let result;
@@ -35,7 +57,7 @@ chrome.runtime.onConnect.addListener(port => {
         const timeout = AbortSignal.timeout(60_000);
         try {
           yield* streamTopics(provider, key, prompt, AbortSignal.any([controller.signal, timeout]),
-            providers[provider].model, chosenTopicSchema);
+            model, chosenTopicSchema);
         } catch (error) {
           if (timeout.aborted) throw new Error(providers[provider].label + " did not finish within 60 seconds.");
           throw error;
@@ -47,8 +69,9 @@ chrome.runtime.onConnect.addListener(port => {
       };
       await matchTopic(topic, videos, generate, forward);
       if (result && !controller.signal.aborted) {
-        const topics = await saveTopics(cacheKey, result);
-        send({ type: "result", topics });
+        const matches = (result[0]?.videoIds ?? []).map(id => candidates[id - 1]);
+        const saved = await saveSearchResults(cacheKey, matches, refresh === true);
+        send({ type: "result", videos: saved });
       }
     } catch (error) {
       const message = error instanceof TypeError || error instanceof SyntaxError

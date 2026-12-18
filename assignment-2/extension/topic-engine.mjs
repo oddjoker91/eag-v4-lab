@@ -160,6 +160,18 @@ export async function topicCacheKey(provider, model, videos, topic = null) {
   // Increment the version if the grouping prompt or validation rules change.
   const entries = videos.map(({ id, title }) => [id, title]);
   const input = JSON.stringify(topic === null ? [1, provider, model, entries] : [1, provider, model, topic, entries]);
+  return hashKey(input);
+}
+
+export function normalizeSearchTerm(topic) {
+  return topic.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export async function searchCacheKey(account, topic) {
+  return "saved-search:" + await hashKey(JSON.stringify([account, normalizeSearchTerm(topic)]));
+}
+
+async function hashKey(input) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
