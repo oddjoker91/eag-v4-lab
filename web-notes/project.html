@@ -5,13 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Web Notes · Project</title>
   <link rel="icon" href="icons/web-notes-32.png">
+  <script src="appearance.js"></script>
   <link rel="stylesheet" href="view.css">
   <script type="module" src="view.js"></script>
 </head>
 <body class="project">
   <main>
     <header>
-      <div class="brand"><img src="icons/web-notes-48.png" width="32" height="32" alt=""> Web Notes</div>
+      <div class="header-top">
+        <div class="brand"><img src="icons/web-notes-48.png" width="32" height="32" alt=""> Web Notes</div>
+        <div class="appearance">
+          <label for="appearance">Theme</label>
+          <select id="appearance">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+      </div>
       <h1 id="title">Loading project…</h1>
       <p id="count"></p>
       <div id="controls" hidden>

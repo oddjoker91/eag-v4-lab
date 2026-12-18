@@ -20,3 +20,5 @@ If you already have Web Notes installed, extract the updated files into the orig
 5. Choose **Delete project** to remove the current project, including its captures, notes, and drafts. Create or choose another project to continue capturing.
 
 Projects from earlier versions appear in the project picker. Projects stay in the current Chrome profile. Chrome restricts capture on pages such as the Chrome Web Store and browser settings.
+
+The **Theme** menu defaults to **System**, which follows the light or dark preference Chrome reports. Select **Light** or **Dark** to override it in both the popup and project view.

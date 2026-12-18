@@ -32,6 +32,12 @@ export async function downloadNotes(key) {
     img { display: block; max-width: 100%; height: auto; margin: auto; }
     .source { font-size: .8rem; }
     .notes { white-space: pre-wrap; }
+    @media screen and (prefers-color-scheme: dark) {
+      :root { color-scheme: dark; }
+      body { color: #f1eefb; background: #181723; }
+      article { background: #242236; border-color: #49455f; }
+      a { color: #c4b6ff; }
+    }
   `;
   page.head.prepend(charset, viewport);
   page.head.append(style);
