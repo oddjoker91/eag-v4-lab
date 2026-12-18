@@ -56,6 +56,25 @@ Neither model returned a usable reply in this run. Hydrogen reported HTTP 503 fo
 | Kubernetes | `[1,2]` | Provider request failed or timed out. | Provider request failed or timed out. |
 | sourdough | `[]` | Provider request failed or timed out. | Provider request failed or timed out. |
 
+#### Run 3
+
+| Model | Task success | First-pass valid JSON | Median first card | Median total latency | Estimated total cost |
+| --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | 0/5 | 0/5 | n/a | 3176 ms | Unavailable (missing usage) |
+| gemini-3.6-flash | 0/5 | 0/5 | n/a | 119 ms | Unavailable (missing usage) |
+
+Neither model returned a usable reply. Hydrogen reported three HTTP 503 errors, and Flash reported three HTTP 429 errors. The remaining four requests were reported as failures or timeouts. Flash’s 119 ms median measures time to failure.
+
+##### Run 3 replies
+
+| Search term | Expected IDs | gemini-4-hydrogen | gemini-3.6-flash |
+| --- | --- | --- | --- |
+| room echo recording | `[3]` | Provider HTTP 503 | Provider request failed or timed out. |
+| beginner Kubernetes deployment under 10 minutes | `[1]` | Provider HTTP 503 | Provider request failed or timed out. |
+| extra monitor and accessory ports | `[5]` | Provider HTTP 503 | Provider HTTP 429 |
+| Kubernetes | `[1,2]` | Provider request failed or timed out. | Provider HTTP 429 |
+| sourdough | `[]` | Provider request failed or timed out. | Provider HTTP 429 |
+
 Video IDs refer to the fixed sample feed.
 
 - 1 — Deploy an app with Helm
