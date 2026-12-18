@@ -8,7 +8,7 @@ Session 2 extends the [Session 1 Chrome extension](../assignment-1/README.md) wi
 2. Open the extension popup. Under **AI topics**, choose OpenAI, Gemini, or Claude, paste that provider's API key, and select **Save and use**. The selected provider remains active until you switch. Keys are saved separately in the extension's local browser data. To switch to a provider with a saved key, select it and click **Save and use**. Use **Remove key** to clear the selected provider's saved key.
 3. Sign in to YouTube, open Home, and turn on **Filter YouTube Home** in the popup. Click **Group by topic** above the feed.
 
-The extension calls the selected API directly. Default models are GPT-5.4 mini, Gemini 3.5 Flash-Lite, and Claude Haiku 5.5. Each request sends at most 24 video titles with temporary numeric IDs. The Model output panel shows the JSON as it streams in. Draft labels appear as they arrive. After validation, the extension maps temporary IDs back to the video cards locally. An invalid reply triggers one retry that includes the validation error.
+The extension calls the selected API directly. Default models are GPT-5.4 mini, Gemini 3.5 Flash-Lite, and Claude Haiku 5.5. Each request sends at most 24 video titles with temporary numeric IDs. The Model output panel shows the JSON as it streams in. Draft labels appear as they arrive. After validation, the extension maps temporary IDs back to the video cards locally. An invalid reply triggers one retry that includes the validation error. The extension remembers the last 24 distinct validated groupings locally. Repeating the same set of uploads with the same provider and model reuses the saved topics without another API request.
 
 ## Developer checks
 

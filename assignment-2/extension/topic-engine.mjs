@@ -95,3 +95,10 @@ export async function groupTopics(videos, generate, send) {
     return;
   }
 }
+
+export async function topicCacheKey(provider, model, videos) {
+  // Increment the version if the grouping prompt or validation rules change.
+  const input = JSON.stringify([1, provider, model, videos.map(({ id, title }) => [id, title])]);
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return [...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}

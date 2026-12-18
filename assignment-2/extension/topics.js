@@ -17,7 +17,8 @@ const SubscriptionTopics = (() => {
     tabs.setAttribute("aria-label", "Subscription topics");
     const results = makeElement("section");
     results.hidden = true;
-    const byId = new Map(videos.slice(0, 24).map((video, index) => [index + 1, video]));
+    const candidates = videos.slice(0, 24).sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
+    const byId = new Map(candidates.map((video, index) => [index + 1, video]));
     controls.append(button, disclosure, status, stream, tabs, results);
 
     function showTopics(topics) {
@@ -80,7 +81,8 @@ const SubscriptionTopics = (() => {
         }
         if (event.type === "result") {
           showTopics(event.topics);
-          status.textContent = event.topics.length ? "" : "No clear topics found in these uploads.";
+          status.textContent = event.cached ? "Using saved topics for these uploads." : "";
+          if (!event.topics.length) status.textContent = "No clear topics found in these uploads.";
         } else {
           status.textContent = event.message;
         }
