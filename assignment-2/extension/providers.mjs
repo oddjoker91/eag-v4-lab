@@ -63,7 +63,7 @@ async function* events(body) {
   if (data.length && data[0] !== "[DONE]") yield JSON.parse(data.join("\n"));
 }
 
-export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model, outputSchema = schema) {
+export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model, outputSchema = schema, observeEvent) {
   const { url, headers, body } = providerRequest(provider, key, prompt, model, outputSchema);
   const label = providers[provider].label;
   const deadline = new AbortController();
@@ -90,8 +90,10 @@ export async function* streamTopics(provider, key, prompt, signal, model = provi
 
     stage = "waiting for the model to send its reply";
     watchForStall();
+    let geminiFinished = false;
     for await (const event of events(response.body)) {
       watchForStall();
+      observeEvent?.(event);
       if (event.error || event.type === "error" || event.type === "response.failed") {
         throw new Error(label + " couldn’t finish the request. Try again.");
       }
@@ -108,7 +110,8 @@ export async function* streamTopics(provider, key, prompt, signal, model = provi
         for (const part of candidate?.content?.parts ?? []) {
           if (part.text && !part.thought) yield part.text;
         }
-        if (candidate?.finishReason) return;
+        if (candidate?.finishReason) geminiFinished = true;
+        if (geminiFinished && (!observeEvent || event.usageMetadata)) return;
       }
     }
   } catch (error) {

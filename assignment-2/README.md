@@ -10,6 +10,14 @@ Session 2 adds **Search subscriptions** to the filtered YouTube Home. Enter a to
 
 The extension calls the selected API directly. Default models are GPT-5.4 mini, Gemini 3.5 Flash-Lite, and Claude Haiku 5.5. A new search sends your query and the loaded feed’s titles, durations, channel names, and any available description snippets with temporary numeric IDs. The model ranks videos by meaning and considers synonyms, acronyms, and natural-language requests such as “a short beginner guide to deploying apps to Kubernetes.” Cards appear as their IDs arrive, with watch links and feedback enabled after the full reply passes validation. An invalid reply clears the preview and triggers one retry with the validation error. The same search term for the same YouTube account reuses the saved video list and order, even if the feed or provider changes. Use **Refresh results** to run a new search against your current feed.
 
+## Two-model baseline
+
+Open **Compare two models** from the extension popup after saving two API keys. Select two providers and click **Run benchmark**. The runner uses the same search prompt, structured output, streaming parser, and validation retry as the extension. It sends five fixed searches against a synthetic feed, bypassing saved search results. You can also run `node --env-file=.env benchmark.mjs gemini claude` from this directory. Available provider names are `gemini`, `claude`, and `openai`.
+
+The report shows exact-set task success after any retry, the first-pass syntactically valid JSON rate over all five tasks, and median latency from request start to first card and to final result. Tasks without streamed matches are excluded from first-card latency. Estimated cost includes retries at standard text list prices per million tokens. Free tiers, caching discounts, and account-specific rates can affect actual billing. [Gemini pricing](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing) · [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [OpenAI pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+
+**Live results pending.** Copy a live run’s report here for the assignment submission.
+
 ## Developer checks
 
 Run `node --test assignment-2/*.test.mjs` from the repository root. These tests exercise the shared validation and retry logic, the provider stream adapters, and the original development relay with mock responses. The relay is separate from the extension and can be started with `node --env-file=.env server.mjs` in this directory if needed for development.

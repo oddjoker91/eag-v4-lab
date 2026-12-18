@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { benchmarkMarkdown, runBenchmark } from "./extension/benchmark.mjs";
+
+test("scores both providers using the same fixed searches and includes retry cost", async () => {
+  const prompts = { gemini: [], claude: [] };
+  const results = [[3], [1], [5], [1, 2], []];
+  async function* simulate(provider, key, prompt, signal, model, schema, observe) {
+    assert.equal(key, "fixture-key");
+    assert.deepEqual(schema.required, ["videoIds"]);
+    prompts[provider].push(prompt);
+    if (provider === "gemini") {
+      observe({ usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 8, thoughtsTokenCount: 2 } });
+      if (prompts.gemini.length === 1) {
+        yield '{"videoIds":';
+        return;
+      }
+    } else {
+      observe({ message: { usage: { input_tokens: 100, output_tokens: 0 } } });
+      observe({ usage: { output_tokens: 10 } });
+    }
+    const index = prompts[provider].length - (provider === "gemini" ? 2 : 1);
+    yield JSON.stringify({ videoIds: results[index] });
+  }
+  const runs = await runBenchmark(["gemini", "claude"], { gemini: "fixture-key", claude: "fixture-key" }, undefined, simulate);
+  assert.equal(prompts.gemini[0], prompts.claude[0]);
+  assert.match(prompts.gemini[1], /failed validation/);
+  assert.deepEqual(prompts.gemini.slice(2), prompts.claude.slice(1));
+  const report = benchmarkMarkdown(runs);
+  assert.match(report, /gemini-3.5-flash-lite \| 5\/5 \| 4\/5 .*\$0\.000330/);
+  assert.match(report, /claude-haiku-5-5 \| 5\/5 \| 5\/5 .*\$0\.000075/);
+  assert.equal(runs[0].results[4].firstMatch, undefined);
+});

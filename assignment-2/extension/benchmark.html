@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare search models</title>
+<link rel="stylesheet" href="benchmark.css">
+<main>
+  <h1>Compare search models</h1>
+  <p>Run the same five sample searches on two providers. This uses your saved API keys and a synthetic feed.</p>
+  <form>
+    <label>First provider <select id="first" required></select></label>
+    <label>Second provider <select id="second" required></select></label>
+    <button id="run" type="submit" disabled>Run benchmark</button>
+  </form>
+  <p id="status" role="status"></p>
+  <section id="results" hidden>
+    <label for="report">Results for the assignment README</label>
+    <textarea id="report" readonly rows="16"></textarea>
+    <button id="copy" type="button">Copy results</button>
+  </section>
+</main>
+<script type="module" src="benchmark-page.mjs"></script>
+</html>
