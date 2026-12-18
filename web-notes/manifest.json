@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Web Notes",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Capture regions from different web pages, organize them in projects, and write notes.",
   "permissions": [
     "activeTab",
@@ -17,9 +17,8 @@
     "default_title": "Web Notes",
     "default_icon": {
       "16": "icons/web-notes-16.png",
-      "32": "icons/web-notes-32.png",
-      "48": "icons/web-notes-48.png",
-      "128": "icons/web-notes-128.png"
+      "24": "icons/web-notes-24.png",
+      "32": "icons/web-notes-32.png"
     }
   },
   "icons": {
