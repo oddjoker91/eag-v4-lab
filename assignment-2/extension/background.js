@@ -1,4 +1,4 @@
-import { chosenTopicSchema, groupTopics, matchTopic, topicCacheKey, validTopic, validVideos } from "./topic-engine.mjs";
+import { chosenTopicSchema, matchTopic, topicCacheKey, validTopic, validVideos } from "./topic-engine.mjs";
 import { providers, streamTopics } from "./providers.mjs";
 import { readSavedTopics, readSettings, saveTopics } from "./settings.mjs";
 
@@ -16,9 +16,9 @@ chrome.runtime.onConnect.addListener(port => {
       if (!controller.signal.aborted) port.postMessage(event);
     };
     try {
-      const { topic = null, videos } = message ?? {};
-      if (topic !== null && !validTopic(topic)) throw new Error("Enter a topic of up to 60 characters.");
-      if (!validVideos(videos, topic === null ? 24 : Infinity)) throw new Error("Couldn’t read the video titles. Refresh YouTube and try again.");
+      const { topic, videos } = message ?? {};
+      if (!validTopic(topic)) throw new Error("Enter a topic of up to 60 characters.");
+      if (!validVideos(videos, Infinity)) throw new Error("Couldn’t read the video titles. Refresh YouTube and try again.");
       const { provider, keys } = await readSettings();
       const key = keys[provider];
       if (!key) throw new Error("Open the extension popup, choose a provider, and save your API key.");
@@ -35,7 +35,7 @@ chrome.runtime.onConnect.addListener(port => {
         const timeout = AbortSignal.timeout(60_000);
         try {
           yield* streamTopics(provider, key, prompt, AbortSignal.any([controller.signal, timeout]),
-            providers[provider].model, topic === null ? undefined : chosenTopicSchema);
+            providers[provider].model, chosenTopicSchema);
         } catch (error) {
           if (timeout.aborted) throw new Error(providers[provider].label + " did not finish within 60 seconds.");
           throw error;
@@ -45,8 +45,7 @@ chrome.runtime.onConnect.addListener(port => {
         if (event.type === "result") result = event.topics;
         else send(event);
       };
-      if (topic === null) await groupTopics(videos, generate, forward);
-      else await matchTopic(topic, videos, generate, forward);
+      await matchTopic(topic, videos, generate, forward);
       if (result && !controller.signal.aborted) {
         const topics = await saveTopics(cacheKey, result);
         send({ type: "result", topics });

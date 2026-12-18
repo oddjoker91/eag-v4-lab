@@ -64,7 +64,7 @@ test("chosen topics send all candidate titles to the model and retry invalid IDs
   assert.match(prompts[0], /Deploying workloads with Helm/);
   assert.match(prompts[0], /Acoustic guitar basics/);
   assert.match(prompts[1], /Use only supplied integer IDs/);
-  assert.deepEqual(events.map(event => event.type), ["chunk", "retry", "chunk", "result"]);
+  assert.deepEqual(events.map(event => event.type), ["retry", "match", "result"]);
   assert.deepEqual(events.at(-1).topics, [{ label: "Kubernetes", videoIds: [1] }]);
 });
 
@@ -74,4 +74,18 @@ test("chosen topics accept an empty reply and have their own cache keys", async 
   assert.deepEqual(events.at(-1), { type: "result", topics: [] });
   const automaticKey = await topicCacheKey("openai", "model", videos);
   assert.notEqual(automaticKey, await topicCacheKey("openai", "model", videos, "Travel"));
+});
+
+test("search emits each card only after its full ID arrives", async () => {
+  const received = [];
+  const feed = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, title: "Video " + (i + 1) }));
+  await matchTopic("Travel", feed, async function* () {
+    yield '{"videoIds":[1';
+    assert.deepEqual(received, []);
+    yield '2,';
+    assert.deepEqual(received, [{ type: "match", id: 12 }]);
+    yield '1]}';
+    assert.deepEqual(received.map(event => event.id), [12, 1]);
+  }, event => received.push(event));
+  assert.deepEqual(received.at(-1).topics, [{ label: "Travel", videoIds: [12, 1] }]);
 });

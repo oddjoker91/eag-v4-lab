@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Subscriptions Only for YouTube \u00b7 Topics",
-  "version": "2.2.0",
-  "description": "Show subscription uploads and group them by topic.",
+  "version": "2.3.0",
+  "description": "Search recent subscription uploads and stream matching videos.",
   "permissions": [
     "storage"
   ],

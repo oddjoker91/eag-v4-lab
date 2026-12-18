@@ -18,7 +18,7 @@ function showSelection() {
   remove.hidden = !saved;
   status.textContent = settings.keys[settings.provider]
     ? "In use: " + providers[settings.provider].label
-    : "Save a key to use Group by topic.";
+    : "Save a key to search subscriptions.";
 }
 
 async function update(next) {

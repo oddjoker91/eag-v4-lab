@@ -45,10 +45,10 @@
     }
   }
 
-  function videoCard(video) {
+  function videoCard(video, { preview = false } = {}) {
     const card = element("li");
-    const link = element("a");
-    link.href = "/watch?v=" + video.id;
+    const link = element(preview ? "div" : "a");
+    if (!preview) link.href = "/watch?v=" + video.id;
     const cover = element("div", "", "subs-only-cover");
     const image = element("img");
     image.src = "https://i.ytimg.com/vi/" + video.id + "/hqdefault.jpg";
@@ -84,7 +84,7 @@
       section.append(heading, grid);
       sections.push(section);
     }
-    const topics = SubscriptionTopics.mount(videos, videoCard, signal, element);
+    const topics = SubscriptionTopics.mount(videos, videoCard, signal, element, activeAccount);
     panel.replaceChildren(element("h1", "Your subscriptions"), topics, ...sections);
   }
 

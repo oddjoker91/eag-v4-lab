@@ -119,22 +119,6 @@ html[dark] #subscriptions-only-feed {
 }
 #subscriptions-only-feed .subs-only-topics button { margin: 0; }
 #subscriptions-only-feed .subs-only-topics button:disabled { opacity: .6; cursor: wait; }
-#subscriptions-only-feed .subs-only-topic-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0;
-}
-#subscriptions-only-feed .subs-only-topic-tabs:empty { display: none; }
-#subscriptions-only-feed .subs-only-topic-tabs button[aria-pressed="true"] {
-  background: var(--subscriptions-selected-bg);
-  border-color: var(--subscriptions-selected-bg);
-  color: var(--subscriptions-selected-text);
-}
-#subscriptions-only-feed .subs-only-topic-tabs button:focus-visible {
-  outline: 2px solid var(--subscriptions-title);
-  outline-offset: 2px;
-}
 #subscriptions-only-feed .subs-only-topic-results {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
@@ -144,27 +128,20 @@ html[dark] #subscriptions-only-feed {
   list-style: none;
 }
 
-#subscriptions-only-feed .subs-only-topic-stream { margin-top: 8px; }
-#subscriptions-only-feed .subs-only-topic-stream summary { cursor: pointer; }
-#subscriptions-only-feed .subs-only-topic-stream pre {
-  max-height: 144px;
-  max-width: 640px;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding: 8px;
-  border: 1px solid var(--subscriptions-divider);
-  border-radius: 8px;
-}
-
 #subscriptions-only-feed .subs-only-topic-actions,
-#subscriptions-only-feed .subs-only-topic-actions form {
+#subscriptions-only-feed .subs-only-feedback {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-#subscriptions-only-feed .subs-only-topic-actions { gap: 12px; }
+#subscriptions-only-feed .subs-only-feedback { margin-top: 10px; }
+#subscriptions-only-feed .subs-only-feedback button { padding: 4px 9px; font-size: 12px; }
+#subscriptions-only-feed .subs-only-feedback button[aria-pressed="true"] {
+  background: var(--subscriptions-selected-bg);
+  border-color: var(--subscriptions-selected-bg);
+  color: var(--subscriptions-selected-text);
+}
 #subscriptions-only-feed .subs-only-topic-actions input {
   box-sizing: border-box;
   width: min(180px, 100%);
@@ -178,11 +155,7 @@ html[dark] #subscriptions-only-feed {
 #subscriptions-only-feed .subs-only-topic-actions input::placeholder {
   color: var(--subscriptions-secondary);
 }
-#subscriptions-only-feed .subs-only-topic-tabs button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-#subscriptions-only-feed .subs-only-topic-actions form button {
+#subscriptions-only-feed .subs-only-topic-actions button {
   display: grid;
   place-items: center;
   min-width: 36px;
@@ -209,21 +182,11 @@ html[dark] #subscriptions-only-feed {
   content: "";
   transform: rotate(45deg);
 }
-#subscriptions-only-feed .subs-only-search-chip {
-  display: inline-flex;
-  min-width: 0;
+#subscriptions-only-feed .subs-only-search-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
 }
-#subscriptions-only-feed .subs-only-search-chip button:first-child {
-  min-width: 0;
-  border-radius: 20px 0 0 20px;
-}
-#subscriptions-only-feed .subs-only-search-chip button:last-child {
-  border-left-width: 0;
-  border-radius: 0 20px 20px 0;
-  padding-inline: 11px;
-}
-#subscriptions-only-feed .subs-only-search-chip:has([aria-pressed="true"]) button:last-child {
-  background: var(--subscriptions-selected-bg);
-  border-color: var(--subscriptions-selected-bg);
-  color: var(--subscriptions-selected-text);
-}
+#subscriptions-only-feed .subs-only-search-label h2 { margin: 0; overflow-wrap: anywhere; }
+#subscriptions-only-feed .subs-only-search-label button { padding: 2px 9px; }
