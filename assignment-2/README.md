@@ -18,6 +18,8 @@ The report shows exact-set task success after any retry, the first-pass syntacti
 
 ### Live results
 
+#### Run 1
+
 | Model | Task success | First-pass valid JSON | Median first card | Median total latency | Estimated total cost |
 | --- | --- | --- | --- | --- | --- |
 | gemini-4-hydrogen | 0/5 | 0/5 | n/a | 26000 ms | Unavailable (missing usage) |
@@ -25,7 +27,7 @@ The report shows exact-set task success after any retry, the first-pass syntacti
 
 Hydrogen had five request failures. Flash returned the expected IDs for three searches and had two request failures. The benchmark reported those failures as provider errors or timeouts. First-card latency only counts searches that streamed a card, while total latency includes failed requests. Neither model reported enough token usage to estimate the total cost.
 
-### Replies for each search
+##### Run 1 replies
 
 | Search term | Expected IDs | gemini-4-hydrogen | gemini-3.6-flash |
 | --- | --- | --- | --- |
@@ -34,6 +36,25 @@ Hydrogen had five request failures. Flash returned the expected IDs for three se
 | extra monitor and accessory ports | `[5]` | Provider request failed or timed out. | `{"videoIds":[5]}` · pass |
 | Kubernetes | `[1,2]` | Provider request failed or timed out. | `{"videoIds":[1,2]}` · pass |
 | sourdough | `[]` | Provider request failed or timed out. | `{"videoIds":[]}` · pass |
+
+#### Run 2
+
+| Model | Task success | First-pass valid JSON | Median first card | Median total latency | Estimated total cost |
+| --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | 0/5 | 0/5 | n/a | 5234 ms | Unavailable (missing usage) |
+| gemini-3.6-flash | 0/5 | 0/5 | n/a | 25999 ms | Unavailable (missing usage) |
+
+Neither model returned a usable reply in this run. Hydrogen reported HTTP 503 for three searches. The other seven requests were reported as failures or timeouts.
+
+##### Run 2 replies
+
+| Search term | Expected IDs | gemini-4-hydrogen | gemini-3.6-flash |
+| --- | --- | --- | --- |
+| room echo recording | `[3]` | Provider HTTP 503 | Provider request failed or timed out. |
+| beginner Kubernetes deployment under 10 minutes | `[1]` | Provider HTTP 503 | Provider request failed or timed out. |
+| extra monitor and accessory ports | `[5]` | Provider HTTP 503 | Provider request failed or timed out. |
+| Kubernetes | `[1,2]` | Provider request failed or timed out. | Provider request failed or timed out. |
+| sourdough | `[]` | Provider request failed or timed out. | Provider request failed or timed out. |
 
 Video IDs refer to the fixed sample feed.
 
