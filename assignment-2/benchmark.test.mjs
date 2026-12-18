@@ -31,3 +31,22 @@ test("scores both providers using the same fixed searches and includes retry cos
   assert.match(report, /claude-haiku-5-5 \| 5\/5 \| 5\/5 .*\$0\.000075/);
   assert.equal(runs[0].results[4].firstMatch, undefined);
 });
+
+test("runs Flash-Lite and Flash on the same Gemini key and task set", async () => {
+  const calls = new Map();
+  const results = [[3], [1], [5], [1, 2], []];
+  async function* simulate(provider, key, prompt, signal, model, schema, observe) {
+    assert.equal(provider, "gemini");
+    assert.equal(key, "one-gemini-key");
+    const prompts = calls.get(model) ?? [];
+    calls.set(model, prompts);
+    prompts.push(prompt);
+    observe({ usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 10 } });
+    yield JSON.stringify({ videoIds: results[prompts.length - 1] });
+  }
+  const runs = await runBenchmark(["gemini", "gemini-flash"], { gemini: "one-gemini-key" }, undefined, simulate);
+  assert.deepEqual(runs.map(run => run.model), ["gemini-3.5-flash-lite", "gemini-3.6-flash"]);
+  assert.equal(calls.get(runs[0].model).length, 5);
+  assert.deepEqual(calls.get(runs[0].model), calls.get(runs[1].model));
+  assert.ok(runs[1].results[0].cost > runs[0].results[0].cost);
+});

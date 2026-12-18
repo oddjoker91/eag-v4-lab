@@ -18,10 +18,15 @@ const tasks = [
   { name: "No matching video", query: "How do I bake sourdough bread?", expected: [] },
 ];
 
-export const benchmarkProviders = {
-  gemini: { env: "GEMINI_API_KEY", input: 0.30, output: 2.50 },
-  claude: { env: "ANTHROPIC_API_KEY", input: 0.10, output: 0.50 },
-  openai: { env: "OPENAI_API_KEY", input: 0.75, output: 4.50 },
+export const geminiBaseline = ["gemini", "gemini-flash"];
+
+const flash2026Rate = new Date() < new Date("2027-01-01T00:00:00Z");
+export const benchmarkModels = {
+  gemini: { provider: "gemini", model: providers.gemini.model, input: 0.30, output: 2.50 },
+  "gemini-flash": { provider: "gemini", model: "gemini-3.6-flash",
+    input: flash2026Rate ? 0.75 : 1.50, output: flash2026Rate ? 3.75 : 7.50 },
+  claude: { provider: "claude", model: providers.claude.model, input: 0.10, output: 0.50 },
+  openai: { provider: "openai", model: providers.openai.model, input: 0.75, output: 4.50 },
 };
 
 function tokenUsage(provider, event) {
@@ -34,7 +39,7 @@ function tokenUsage(provider, event) {
   return { input: usage.input_tokens, output: usage.output_tokens };
 }
 
-async function runTask(provider, key, task, stream) {
+async function runTask({ provider, model, input, output }, key, task, stream) {
   const start = performance.now();
   const attempts = [];
   let firstMatch;
@@ -50,7 +55,7 @@ async function runTask(provider, key, task, stream) {
           if (Number.isInteger(value)) attempt.usage[type] = value;
         }
       };
-      for await (const text of stream(provider, key, prompt, signal, providers[provider].model, chosenTopicSchema, onEvent)) {
+      for await (const text of stream(provider, key, prompt, signal, model, chosenTopicSchema, onEvent)) {
         attempt.text += text;
         yield text;
       }
@@ -76,7 +81,6 @@ async function runTask(provider, key, task, stream) {
     }
   }
 
-  const { input, output } = benchmarkProviders[provider];
   const measured = attempts.every(attempt => Number.isInteger(attempt.usage.input) && Number.isInteger(attempt.usage.output));
   const cost = measured ? attempts.reduce((total, attempt) =>
     total + (input * attempt.usage.input + output * attempt.usage.output) / 1_000_000, 0) : null;
@@ -89,19 +93,20 @@ async function runTask(provider, key, task, stream) {
 }
 
 export async function runBenchmark(selected, keys, progress = () => {}, stream = streamTopics) {
-  if (selected.length !== 2 || new Set(selected).size !== 2 || selected.some(provider =>
-    !Object.hasOwn(benchmarkProviders, provider) || !keys[provider]?.trim())) {
-    throw new Error("Choose two different providers with saved API keys.");
+  if (selected.length !== 2 || new Set(selected).size !== 2 || selected.some(name =>
+    !Object.hasOwn(benchmarkModels, name) || !keys[benchmarkModels[name].provider]?.trim())) {
+    throw new Error("Select two distinct models and configure the corresponding provider key.");
   }
 
   const runs = [];
-  for (const provider of selected) {
+  for (const name of selected) {
+    const model = benchmarkModels[name];
     const results = [];
     for (const task of tasks) {
-      progress(providers[provider].label + " · " + task.name);
-      results.push(await runTask(provider, keys[provider].trim(), task, stream));
+      progress(model.model + " · " + task.name);
+      results.push(await runTask(model, keys[model.provider].trim(), task, stream));
     }
-    runs.push({ model: providers[provider].model, results });
+    runs.push({ model: model.model, results });
   }
   return runs;
 }

@@ -1,14 +1,19 @@
-import { benchmarkMarkdown, benchmarkProviders, runBenchmark } from "./extension/benchmark.mjs";
+import { benchmarkMarkdown, benchmarkModels, geminiBaseline, runBenchmark } from "./extension/benchmark.mjs";
 
-const keys = Object.fromEntries(Object.entries(benchmarkProviders).map(([provider, config]) =>
-  [provider, process.env[config.env]]));
-const selected = process.argv.slice(2);
-if (!selected.length) selected.push(...Object.keys(keys).filter(provider => keys[provider]?.trim()).slice(0, 2));
+const keys = {
+  gemini: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+  claude: process.env.ANTHROPIC_API_KEY,
+  openai: process.env.OPENAI_API_KEY,
+};
+const args = process.argv.slice(2);
+const selected = args.length ? args : geminiBaseline;
 
 if (selected.length !== 2 || new Set(selected).size !== 2 ||
-    selected.some(provider => !Object.hasOwn(keys, provider) || !keys[provider]?.trim())) {
-  console.error("Configure two API keys first. Supported environment variables are " +
-    Object.values(benchmarkProviders).map(config => config.env).join(", ") + ".");
+    selected.some(name => !Object.hasOwn(benchmarkModels, name))) {
+  console.error("Choose two different models from " + Object.keys(benchmarkModels).join(", ") + ".");
+  process.exitCode = 1;
+} else if (selected.some(name => !keys[benchmarkModels[name].provider]?.trim())) {
+  console.error("Missing API key. The default Gemini comparison requires GEMINI_API_KEY in the environment or local .env.");
   process.exitCode = 1;
 } else {
   const runs = await runBenchmark(selected, keys, label => console.error(label));
