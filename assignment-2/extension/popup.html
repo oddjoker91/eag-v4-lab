@@ -15,6 +15,19 @@
   </label>
   <p id="status" role="status">Checking YouTube…</p>
   <button id="retry" type="button" hidden>Retry</button>
+  <form id="provider-settings">
+    <h2>AI topics</h2>
+    <label for="provider">Provider</label>
+    <select id="provider" name="provider" disabled></select>
+    <label for="api-key">API key</label>
+    <input id="api-key" type="password" autocomplete="off" spellcheck="false" disabled>
+    <p id="provider-status" role="status"></p>
+    <div class="settings-actions">
+      <button id="save-provider" type="submit" disabled>Save and use</button>
+      <button id="remove-key" type="button" hidden>Remove key</button>
+    </div>
+  </form>
 </main>
 <script src="popup.js"></script>
+<script type="module" src="popup-settings.mjs"></script>
 </html>

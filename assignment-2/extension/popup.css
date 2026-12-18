@@ -38,3 +38,20 @@ input:disabled + .track { opacity: .5; }
 #retry { cursor: pointer; padding: 5px 12px; }
 @media (prefers-reduced-motion: reduce) { .track::before { transition: none; } }
 p { min-height: 2.9em; margin: 10px 0 0; }
+
+#provider-settings {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, CanvasText 22%, Canvas);
+}
+#provider-settings h2 { margin: 0 0 9px; font-size: 15px; }
+#provider-settings label { display: block; margin: 8px 0 4px; padding: 0; border: 0; }
+#provider-settings input, #provider-settings select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+}
+#provider-status { min-height: 0; margin: 9px 0; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-actions button { cursor: pointer; padding: 5px 10px; }

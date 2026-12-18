@@ -4,7 +4,7 @@ const SubscriptionTopics = (() => {
   function mount(videos, videoCard, signal, makeElement) {
     const controls = makeElement("section", "", "subs-only-topics");
     const button = makeElement("button", "Group by topic");
-    const disclosure = makeElement("p", "Sends up to 24 recent video titles to Gemini to suggest topics.");
+    const disclosure = makeElement("p", "Sends up to 24 recent video titles to your selected AI provider.");
     const status = makeElement("p");
     status.setAttribute("role", "status");
     const tabs = makeElement("div", "", "subs-only-topic-tabs");
@@ -45,6 +45,10 @@ const SubscriptionTopics = (() => {
       const cancel = () => port.disconnect();
       signal.addEventListener("abort", cancel, { once: true });
       port.onMessage.addListener(event => {
+        if (event.type === "provider") {
+          status.textContent = "Finding topics with " + event.label + "…";
+          return;
+        }
         if (event.type === "chunk") {
           preview += event.text;
           const labels = [];
