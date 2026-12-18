@@ -43,6 +43,10 @@
     <p id="error" role="alert" hidden></p>
     <p id="message" role="status" hidden></p>
     <ol id="slides" aria-label="Captures in order"></ol>
+    <section id="project-summary" aria-labelledby="project-summary-title" hidden>
+      <h2 id="project-summary-title">AI summary</h2>
+      <p id="project-summary-text"></p>
+    </section>
     <dialog id="new-dialog" aria-labelledby="new-title">
       <form method="dialog">
         <h2 id="new-title">New project</h2>
@@ -89,8 +93,9 @@
             <option value="images">Screenshots</option>
           </select>
         </div>
-        <p id="summary-disclosure" hidden>Gemini online sends your selected notes or screenshots to Google using your saved API key.</p>
+        <p id="summary-disclosure" hidden></p>
         <p id="summary-status" role="status"></p>
+        <p id="summary-preview" aria-label="Live summary preview" hidden></p>
         <div id="summary-result-field" hidden>
           <label for="summary-result">Summary</label>
           <textarea id="summary-result" rows="6"></textarea>

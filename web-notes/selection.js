@@ -1,3 +1,15 @@
+export function beginCapture(tab, projectKey) {
+  if (!projectKey) throw new Error("Create or choose a project before capturing.");
+  if (!tab?.id || !/^https?:\/\//.test(tab.url ?? "")) {
+    throw new Error("Open a web page to capture a region.");
+  }
+  return chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: selectRegion,
+    args: [tab.url, projectKey]
+  });
+}
+
 export function selectRegion(expectedUrl, projectKey) {
   if (globalThis.pageCaptureNotesSelecting) {
     throw new Error("A capture is already in progress. Press Esc to cancel the selection.");

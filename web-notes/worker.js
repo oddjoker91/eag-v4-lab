@@ -1,7 +1,23 @@
-import { appendCapture, saveDraft, saveNotes } from "./storage.js";
+import { beginCapture } from "./selection.js";
+import { appendCapture, getCurrentProjectKey, saveDraft, saveNotes } from "./storage.js";
 
 const changes = new BroadcastChannel("capture-notes");
 const noteActions = new Map([["save-draft", saveDraft], ["save-notes", saveNotes]]);
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "capture-region") captureFromShortcut(tab);
+});
+
+async function captureFromShortcut(tab) {
+  try {
+    if (!tab?.url) [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await beginCapture(tab, await getCurrentProjectKey());
+  } catch (error) {
+    if (error.message.includes("capture is already in progress")) return;
+    await chrome.action.openPopup(tab?.windowId === undefined ? {} : { windowId: tab.windowId })
+      .catch(() => {});
+  }
+}
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   const noteAction = noteActions.get(message.type);

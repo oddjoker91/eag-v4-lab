@@ -1,3 +1,5 @@
+import { providers } from "./providers.js";
+
 let connection;
 
 function database() {
@@ -72,6 +74,11 @@ function latestCaptures(index, key, limit) {
   });
 }
 
+export async function getCurrentProjectKey() {
+  const db = await database();
+  return resultOf(db.transaction("settings").objectStore("settings").get("currentProject"));
+}
+
 export async function getWorkspace(limit) {
   const db = await database();
   const transaction = db.transaction(["settings", "projects", "slides"]);
@@ -97,13 +104,21 @@ export async function getWorkspace(limit) {
 
 export async function readAISettings() {
   const db = await database();
-  return await resultOf(db.transaction("settings").objectStore("settings").get("ai")) ?? {};
+  const settings = await resultOf(db.transaction("settings").objectStore("settings").get("ai"));
+  return normalizeAISettings(settings);
+}
+
+function normalizeAISettings({ provider, geminiKey, keys = {} } = {}) {
+  return {
+    provider,
+    keys: { ...(geminiKey ? { gemini: geminiKey } : {}), ...keys }
+  };
 }
 
 async function updateAISettings(update) {
   await write(["settings"], async transaction => {
     const store = transaction.objectStore("settings");
-    const settings = await resultOf(store.get("ai")) ?? {};
+    const settings = normalizeAISettings(await resultOf(store.get("ai")));
     update(settings);
     await resultOf(store.put(settings, "ai"));
   });
@@ -111,21 +126,21 @@ async function updateAISettings(update) {
 
 export function enableAI(provider, replacementKey) {
   return updateAISettings(settings => {
-    if (provider === "gemini") {
-      const key = replacementKey || settings.geminiKey;
-      if (!key || !/^[!-~]+$/.test(key)) throw new Error("Enter a valid Gemini API key.");
-      settings.geminiKey = key;
-    } else if (provider !== "local") {
-      throw new Error("Choose an AI provider.");
+    const selected = providers.get(provider);
+    if (!selected) throw new Error("Choose an AI provider.");
+    if (selected.origin) {
+      const key = replacementKey || settings.keys[provider];
+      if (!key || !/^[!-~]+$/.test(key)) throw new Error(`Enter a valid ${selected.label} API key.`);
+      settings.keys[provider] = key;
     }
     settings.provider = provider;
   });
 }
 
-export function removeGeminiKey() {
+export function removeAIKey(provider) {
   return updateAISettings(settings => {
-    delete settings.geminiKey;
-    if (settings.provider === "gemini") delete settings.provider;
+    delete settings.keys[provider];
+    if (settings.provider === provider) delete settings.provider;
   });
 }
 

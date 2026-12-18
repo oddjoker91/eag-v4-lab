@@ -1,5 +1,5 @@
 import { downloadNotes } from "./export.js";
-import { selectRegion } from "./selection.js";
+import { beginCapture } from "./selection.js";
 import { createProject, deleteProject, getImage, getWorkspace, removeCapture, selectProject } from "./storage.js";
 import { setupSummary } from "./summary-view.js";
 
@@ -86,11 +86,7 @@ async function init() {
       capture.disabled = true;
       showError();
       try {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          func: selectRegion,
-          args: [tab.url, currentKey]
-        });
+        await beginCapture(tab, currentKey);
         window.close();
       } catch (error) {
         showError(error.message);

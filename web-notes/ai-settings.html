@@ -18,14 +18,11 @@
     <form id="ai-settings" class="settings-card">
       <label for="provider">Provider</label>
       <div class="project-select">
-        <select id="provider" aria-describedby="provider-description" disabled>
-          <option value="local">Chrome on-device</option>
-          <option value="gemini">Gemini online</option>
-        </select>
+        <select id="provider" aria-describedby="provider-description" disabled></select>
       </div>
       <p id="provider-description"></p>
       <div id="key-field" hidden>
-        <label for="api-key">Gemini API key</label>
+        <label for="api-key">API key</label>
         <input id="api-key" type="password" autocomplete="off" spellcheck="false">
         <button id="remove-key" class="secondary" type="button" hidden>Remove saved key</button>
       </div>

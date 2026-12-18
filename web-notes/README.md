@@ -21,12 +21,16 @@ If you already have Web Notes installed, extract the updated files into the orig
 
 Projects from earlier versions appear in the project picker. Projects stay in the current Chrome profile. Chrome restricts capture on pages such as the Chrome Web Store and browser settings.
 
+To start a capture directly from the keyboard, press **Control+Shift+S** on a Mac or **Alt+Shift+S** on other platforms. You can change the binding at `chrome://extensions/shortcuts`.
+
 The **Theme** slider has **Light** and **Dark** positions. Web Notes uses Chrome’s current theme the first time, then remembers your choice in both the popup and project view.
 
 ## AI summaries
 
-Choose **Enable AI** to open AI settings. Pick Chrome on-device or enter a Gemini API key, then choose **Save and enable**. The Web Notes button becomes **AI summary**. Choose **Change provider** inside the summary dialog to edit the provider, replace or remove a saved key, or turn AI off.
+Choose **Enable AI** to open AI settings. Pick **OpenAI**, **Gemini**, **Claude**, or **Chrome on-device**, then choose **Save and enable**. The Web Notes button becomes **AI summary**. Choose **Change provider** inside the summary dialog to switch providers, replace or remove a saved key, or turn AI off.
 
-Choose **AI summary**, select saved notes, screenshots, or both, then click **Generate**. Review or edit the result and choose **Save summary** to keep it with the project and include it in downloads. Capture images and original notes stay as they were.
+Choose **AI summary**, select saved notes, screenshots, or both, then click **Generate**. The preview streams as bullet points arrive. The validated result appears at the end of the project and its download. Use **Re-generate** to replace it, or edit it in the dialog and choose **Save summary**. Capture images and original notes stay as they were.
 
-Chrome on-device AI may need to download a model on supported devices. **Gemini online** sends the selected material to Google only when you generate a summary. Web Notes saves your key in this Chrome profile, separately from Assignment 2.
+Each model reply uses a JSON object with a `bullets` array containing one to six non-empty strings. Web Notes validates every reply and retries once with the validation error before showing a failure.
+
+Chrome on-device AI may need to download a model on supported devices. Online providers use separate API keys and receive the selected material when you generate a summary. Web Notes saves keys in this Chrome profile, separately from Assignment 2.

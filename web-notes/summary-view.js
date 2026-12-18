@@ -1,5 +1,6 @@
-import { openSummaryModel, summarizeProject } from "./summary.js";
+import { openSummaryModel, previewBullets, summarizeProject } from "./summary.js";
 import { saveProjectSummary } from "./storage.js";
+import { providers } from "./providers.js";
 
 export function setupSummary(button, onSave) {
   const dialog = document.querySelector("#summary-dialog");
@@ -8,11 +9,14 @@ export function setupSummary(button, onSave) {
   const disclosure = document.querySelector("#summary-disclosure");
   const source = document.querySelector("#summary-source");
   const status = document.querySelector("#summary-status");
+  const livePreview = document.querySelector("#summary-preview");
   const resultField = document.querySelector("#summary-result-field");
   const result = document.querySelector("#summary-result");
   const generate = document.querySelector("#summary-generate");
   const save = document.querySelector("#summary-save");
   const cancel = document.querySelector("#summary-cancel");
+  const projectSummary = document.querySelector("#project-summary");
+  const projectSummaryText = document.querySelector("#project-summary-text");
   let project;
   let controller;
   let saving = false;
@@ -26,9 +30,11 @@ export function setupSummary(button, onSave) {
     const inactive = Boolean(controller) || saving;
     source.disabled = inactive;
     generate.disabled = inactive || !captureCount;
+    generate.textContent = project?.summary ? "Re-generate" : "Generate";
     result.readOnly = inactive;
     save.disabled = inactive || !result.value.trim() || result.value.trim() === project?.summary;
     cancel.textContent = controller ? "Stop" : "Close";
+    if (!controller) livePreview.hidden = true;
   }
 
   function close() {
@@ -86,11 +92,24 @@ export function setupSummary(button, onSave) {
         signal,
         progress
       });
-      const text = await summarizeProject({ projectKey, source: selectedSource, model, signal, progress });
+      const text = await summarizeProject({
+        projectKey, source: selectedSource, model, signal, progress,
+        preview(raw) {
+          if (signal.aborted || controller !== run) return;
+          const bullets = previewBullets(raw);
+          livePreview.textContent = bullets;
+          livePreview.hidden = !bullets;
+        }
+      });
       if (signal.aborted || controller !== run) return;
-      result.value = text;
-      resultField.hidden = false;
-      progress("Summary ready to review.");
+      await saveProjectSummary(projectKey, text);
+      if (controller === run) {
+        project = { ...project, summary: text };
+        result.value = text;
+        resultField.hidden = false;
+        progress("Summary added at the end of the project.");
+      }
+      onSave();
     } catch (error) {
       if (controller === run) {
         status.textContent = signal.aborted ? "Generation stopped." : error.message;
@@ -137,8 +156,16 @@ export function setupSummary(button, onSave) {
     captureCount = count;
     hasSavedNotes = savedNotes;
     provider = nextProvider;
-    providerLabel.textContent = provider === "gemini" ? "Gemini online" : "Chrome on-device";
-    disclosure.hidden = provider !== "gemini";
+    const selected = providers.get(provider);
+    providerLabel.textContent = selected?.label ?? "";
+    disclosure.hidden = !selected?.origin;
+    disclosure.textContent = selected?.origin
+      ? `${selected.label} sends your selected notes or screenshots to ${selected.recipient} using your saved API key.`
+      : "";
+    projectSummary.hidden = !project?.summary;
+    if (projectSummaryText.textContent !== (project?.summary ?? "")) {
+      projectSummaryText.textContent = project?.summary ?? "";
+    }
     if (autoOpen && !opened && provider) open();
     if (dialog.open) updateControls();
   };

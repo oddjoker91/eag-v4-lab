@@ -1,9 +1,11 @@
-import { disableAI, enableAI, readAISettings, removeGeminiKey } from "./storage.js";
+import { providers } from "./providers.js";
+import { disableAI, enableAI, readAISettings, removeAIKey } from "./storage.js";
 
 const form = document.querySelector("#ai-settings");
 const provider = document.querySelector("#provider");
 const description = document.querySelector("#provider-description");
 const keyField = document.querySelector("#key-field");
+const keyLabel = document.querySelector("label[for='api-key']");
 const key = document.querySelector("#api-key");
 const status = document.querySelector("#settings-status");
 const save = document.querySelector("#save-provider");
@@ -18,17 +20,22 @@ if (new URLSearchParams(location.search).get("return") === "summary") {
 back.href = projectUrl.href;
 let settings;
 
+for (const [id, { label }] of providers) provider.add(new Option(label, id));
+provider.value = "local";
+
 function showSelection() {
-  const online = provider.value === "gemini";
+  const { label, origin, recipient } = providers.get(provider.value);
+  const online = Boolean(origin);
+  const saved = Boolean(settings.keys[provider.value]);
   keyField.hidden = !online;
+  keyLabel.textContent = `${label} API key`;
   key.value = "";
-  key.required = online && !settings.geminiKey;
-  key.placeholder = settings.geminiKey ? "Saved · paste to replace" : "Paste your API key";
-  key.setAttribute("aria-label", settings.geminiKey ? "Gemini API key, saved" : "Gemini API key");
-  remove.hidden = !settings.geminiKey;
+  key.required = online && !saved;
+  key.placeholder = saved ? "Saved · paste to replace" : "Paste your API key";
+  remove.hidden = !saved;
   disable.hidden = !settings.provider;
   description.textContent = online
-    ? "Your key is saved in this Chrome profile. Generating a summary sends the selected material to Google."
+    ? `Your key is saved in this Chrome profile. Generating a summary sends the selected material to ${recipient}.`
     : "Uses Chrome’s built-in AI on supported devices. No API key is needed.";
 }
 
@@ -68,8 +75,11 @@ form.addEventListener("submit", event => {
   const replacement = key.value.trim();
   update(() => enableAI(selected, replacement), "", true);
 });
-remove.addEventListener("click", () => update(removeGeminiKey, "Gemini key removed."));
-disable.addEventListener("click", () => update(disableAI, "AI is off. Any saved Gemini key will be available if you enable it again."));
+remove.addEventListener("click", () => {
+  const id = provider.value;
+  update(() => removeAIKey(id), `${providers.get(id).label} key removed.`);
+});
+disable.addEventListener("click", () => update(disableAI, "AI is off. Saved keys are available if you enable it again."));
 
 try {
   await refresh();
