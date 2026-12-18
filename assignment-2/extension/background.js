@@ -7,10 +7,6 @@ function isYouTubeTab(sender) {
     sender.url?.startsWith("https://www.youtube.com/");
 }
 
-chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message?.type === "subscription-search-schema" && isYouTubeTab(sender)) respond(chosenTopicSchema);
-});
-
 chrome.runtime.onConnect.addListener(port => {
   if (port.name !== "subscription-topics" || !isYouTubeTab(port.sender)) return;
 
@@ -23,6 +19,10 @@ chrome.runtime.onConnect.addListener(port => {
     const send = event => {
       if (!controller.signal.aborted) port.postMessage(event);
     };
+    const sendResults = (saved, cached = false) => {
+      const result = Array.isArray(saved) ? { videos: saved } : saved;
+      send({ type: "result", ...result, cached });
+    };
     try {
       const { topic, account, candidates, refresh } = message ?? {};
       if (!validTopic(topic)) throw new Error("Enter a search of up to 160 characters.");
@@ -33,7 +33,7 @@ chrome.runtime.onConnect.addListener(port => {
       if (refresh !== true) {
         const saved = await readSearchResults(cacheKey);
         if (saved !== undefined) {
-          send({ type: "result", videos: saved, cached: true });
+          sendResults(saved, true);
           return;
         }
       }
@@ -53,8 +53,8 @@ chrome.runtime.onConnect.addListener(port => {
         const previous = await readSavedTopics(previousKey);
         const ids = previous?.[0]?.videoIds ?? [];
         if (previous && ids.every(id => candidates[id - 1])) {
-          const saved = await saveSearchResults(cacheKey, ids.map(id => candidates[id - 1]), false);
-          send({ type: "result", videos: saved, cached: true });
+          const saved = await saveSearchResults(cacheKey, { videos: ids.map(id => candidates[id - 1]) }, false);
+          sendResults(saved, true);
           return;
         }
       }
@@ -63,11 +63,17 @@ chrome.runtime.onConnect.addListener(port => {
       if (controller.signal.aborted) return;
       send({ type: "provider", label: providers[provider].label });
       let result;
+      let output = "";
       async function* generate(prompt) {
+        output = "";
         const timeout = AbortSignal.timeout(60_000);
         try {
-          yield* streamTopics(provider, key, prompt, AbortSignal.any([controller.signal, timeout]),
-            model, chosenTopicSchema);
+          for await (const text of streamTopics(provider, key, prompt, AbortSignal.any([controller.signal, timeout]),
+            model, chosenTopicSchema)) {
+            output += text;
+            send({ type: "output", text });
+            yield text;
+          }
         } catch (error) {
           if (timeout.aborted) throw new Error(providers[provider].label + " did not finish within 60 seconds.");
           throw error;
@@ -80,8 +86,8 @@ chrome.runtime.onConnect.addListener(port => {
       await matchTopic(topic, semanticCandidates(videos, candidates), generate, forward);
       if (result && !controller.signal.aborted) {
         const matches = (result[0]?.videoIds ?? []).map(id => candidates[id - 1]);
-        const saved = await saveSearchResults(cacheKey, matches, refresh === true);
-        send({ type: "result", videos: saved });
+        const saved = await saveSearchResults(cacheKey, { videos: matches, output }, refresh === true);
+        sendResults(saved);
       }
     } catch (error) {
       const message = error instanceof TypeError || error instanceof SyntaxError

@@ -135,7 +135,19 @@ html[dark] #subscriptions-only-feed {
   flex-wrap: wrap;
   gap: 8px;
 }
-#subscriptions-only-feed .subs-only-feedback { margin-top: 10px; }
+#subscriptions-only-feed .subs-only-topic-results > li {
+  display: flex;
+  flex-direction: column;
+}
+#subscriptions-only-feed .subs-only-feedback {
+  margin-top: auto;
+  padding-top: 10px;
+}
+#subscriptions-only-feed .subs-only-feedback-notice {
+  min-height: 1.5em;
+  font-size: 12px;
+  color: var(--subscriptions-secondary);
+}
 #subscriptions-only-feed .subs-only-feedback button { padding: 4px 9px; font-size: 12px; }
 #subscriptions-only-feed .subs-only-feedback button[aria-pressed="true"] {
   background: var(--subscriptions-selected-bg);
@@ -191,12 +203,13 @@ html[dark] #subscriptions-only-feed {
 #subscriptions-only-feed .subs-only-search-label h2 { margin: 0; overflow-wrap: anywhere; }
 #subscriptions-only-feed .subs-only-search-label button { padding: 2px 9px; }
 
-#subscriptions-only-feed .subs-only-search-schema {
+#subscriptions-only-feed .subs-only-model-json {
   margin: 10px 0;
   max-width: 520px;
 }
-#subscriptions-only-feed .subs-only-search-schema summary { cursor: pointer; }
-#subscriptions-only-feed .subs-only-search-schema pre {
+#subscriptions-only-feed .subs-only-model-json summary { cursor: pointer; }
+#subscriptions-only-feed .subs-only-model-json pre {
+  max-height: 200px;
   padding: 10px 12px;
   overflow: auto;
   border: 1px solid var(--subscriptions-divider);

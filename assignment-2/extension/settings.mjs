@@ -48,19 +48,19 @@ export function readSearchResults(key) {
   return readRecord(key);
 }
 
-export async function saveSearchResults(key, videos, refresh) {
+export async function saveSearchResults(key, result, refresh) {
   const db = await connect();
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction("settings", "readwrite");
       const store = transaction.objectStore("settings");
-      let saved = videos;
+      let saved = result;
       transaction.oncomplete = () => resolve(saved);
       transaction.onabort = () => reject(transaction.error);
       const request = store.get(key);
       request.onsuccess = () => {
         if (!refresh && request.result !== undefined) saved = request.result;
-        else store.put(videos, key);
+        else store.put(result, key);
       };
     });
   } finally {

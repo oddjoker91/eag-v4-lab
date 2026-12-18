@@ -7,11 +7,11 @@ const SubscriptionTopics = (() => {
     const feedback = makeElement("div", "", "subs-only-feedback");
     feedback.setAttribute("role", "group");
     feedback.setAttribute("aria-label", "Feedback for " + video.title);
-    const notice = makeElement("span");
+    const notice = makeElement("span", "", "subs-only-feedback-notice");
     notice.setAttribute("role", "status");
     const buttons = new Map([
       ["helpful", makeElement("button", "Helpful")],
-      ["irrelevant", makeElement("button", "Not relevant")],
+      ["irrelevant", makeElement("button", "Not helpful")],
     ]);
     let current;
     try {
@@ -63,19 +63,10 @@ const SubscriptionTopics = (() => {
     apply.append(icon);
     form.append(input, apply);
     const disclosure = makeElement("p", "Sends your search and available video details to your selected AI provider.");
-    const schema = makeElement("details", "", "subs-only-search-schema");
-    const schemaPreview = makeElement("pre");
-    schema.append(makeElement("summary", "JSON schema"), schemaPreview);
-    schema.addEventListener("toggle", async () => {
-      if (!schema.open || schemaPreview.textContent) return;
-      schemaPreview.textContent = "Loading schema…";
-      try {
-        const definition = await chrome.runtime.sendMessage({ type: "subscription-search-schema" });
-        schemaPreview.textContent = definition ? JSON.stringify(definition, null, 2) : "Schema unavailable.";
-      } catch {
-        schemaPreview.textContent = "Schema unavailable.";
-      }
-    });
+    const output = makeElement("details", "", "subs-only-model-json");
+    const outputLabel = makeElement("summary", "Model JSON");
+    const raw = makeElement("pre", "Run a search to see the reply.");
+    output.append(outputLabel, raw);
     const status = makeElement("p");
     status.setAttribute("role", "status");
     const results = makeElement("section");
@@ -91,7 +82,7 @@ const SubscriptionTopics = (() => {
     resultLabel.append(heading, refresh, dismiss);
     results.append(resultLabel, grid);
     results.hidden = true;
-    controls.append(form, disclosure, schema, status, results);
+    controls.append(form, disclosure, output, status, results);
 
     const candidates = [...videos].sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
     const byId = new Map(candidates.map((video, index) => [index + 1, video]));
@@ -103,6 +94,15 @@ const SubscriptionTopics = (() => {
       refresh.hidden = true;
     }
 
+    function finishOutputError() {
+      if (outputLabel.textContent === "Model JSON · streaming") {
+        outputLabel.textContent = "Model JSON · incomplete";
+      } else {
+        outputLabel.textContent = "Model JSON";
+        raw.textContent = "No model reply received.";
+      }
+    }
+
     function search(topic, bypassCache = false) {
       if (!topic || apply.disabled) return;
 
@@ -110,6 +110,8 @@ const SubscriptionTopics = (() => {
       clearResults();
       heading.textContent = "Results for “" + topic + "”";
       status.textContent = "Finding matching videos…";
+      outputLabel.textContent = "Model JSON";
+      raw.textContent = "Waiting for the model…";
       let finished = false;
       const port = chrome.runtime.connect({ name: "subscription-topics" });
       const cancel = () => port.disconnect();
@@ -118,6 +120,12 @@ const SubscriptionTopics = (() => {
       port.onMessage.addListener(event => {
         if (event.type === "provider") {
           status.textContent = "Finding matches with " + event.label + "…";
+          return;
+        }
+        if (event.type === "output") {
+          if (outputLabel.textContent !== "Model JSON · streaming") raw.textContent = "";
+          outputLabel.textContent = "Model JSON · streaming";
+          raw.append(document.createTextNode(event.text));
           return;
         }
         if (event.type === "match") {
@@ -130,12 +138,16 @@ const SubscriptionTopics = (() => {
         }
         if (event.type === "retry") {
           clearResults();
+          outputLabel.textContent = "Model JSON · retrying";
+          raw.textContent = "Waiting for the corrected reply…";
           status.textContent = "Checking a corrected reply…";
           return;
         }
         clearResults();
         if (event.type === "result") {
           const matches = event.videos;
+          outputLabel.textContent = "Model JSON";
+          raw.textContent = event.output ?? "The JSON wasn’t saved for this result. Click Refresh results to see a new reply.";
           for (const video of matches) {
             const card = videoCard(video);
             grid.append(card);
@@ -152,6 +164,7 @@ const SubscriptionTopics = (() => {
             : "No matching videos in these uploads.";
           status.textContent = event.cached ? "Saved results · " + summary : summary;
         } else {
+          finishOutputError();
           status.textContent = event.message;
         }
         finished = true;
@@ -163,6 +176,7 @@ const SubscriptionTopics = (() => {
         signal.removeEventListener("abort", cancel);
         if (signal.aborted || finished) return;
         clearResults();
+        finishOutputError();
         status.textContent = "The search ended. Try again.";
         apply.disabled = dismiss.disabled = refresh.disabled = false;
       });
@@ -177,12 +191,16 @@ const SubscriptionTopics = (() => {
       input.value = "";
       clearResults();
       status.textContent = "";
+      outputLabel.textContent = "Model JSON";
+      raw.textContent = "Run a search to see the reply.";
       input.focus();
     });
     input.addEventListener("input", () => {
       if (input.value || apply.disabled) return;
       clearResults();
       status.textContent = "";
+      outputLabel.textContent = "Model JSON";
+      raw.textContent = "Run a search to see the reply.";
     });
     return controls;
   }
