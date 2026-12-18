@@ -16,7 +16,33 @@ Open **Run model benchmark** from the extension popup after saving your Gemini A
 
 The report shows exact-set task success after any retry, the first-pass syntactically valid JSON rate over all five tasks, and median latency from request start to first card and to final result. Tasks without streamed matches are excluded from first-card latency. Estimated cost includes retries at standard text list prices per million tokens. Free tiers, caching discounts, and account-specific rates can affect actual billing. [Gemini Flash-Lite pricing](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing) · [Gemini Hydrogen pricing](https://aistudio.google.com/docs/models/gemini-4-hydrogen#pricing) · [Gemini Flash pricing](https://aistudio.google.com/docs/models/gemini-3.6-flash#pricing) · [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing) · [OpenAI pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 
-**Live results pending.** Copy a live run’s report here for the assignment submission.
+### Live results
+
+| Model | Task success | First-pass valid JSON | Median first card | Median total latency | Estimated total cost |
+| --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | 0/5 | 0/5 | n/a | 26000 ms | Unavailable (missing usage) |
+| gemini-3.6-flash | 3/5 | 3/5 | 29488 ms | 26000 ms | Unavailable (missing usage) |
+
+Hydrogen had five request failures. Flash returned the expected IDs for three searches and had two request failures. The benchmark reported those failures as provider errors or timeouts. First-card latency only counts searches that streamed a card, while total latency includes failed requests. Neither model reported enough token usage to estimate the total cost.
+
+### Replies for each search
+
+| Search term | Expected IDs | gemini-4-hydrogen | gemini-3.6-flash |
+| --- | --- | --- | --- |
+| room echo recording | `[3]` | Provider request failed or timed out. | Provider request failed or timed out. |
+| beginner Kubernetes deployment under 10 minutes | `[1]` | Provider request failed or timed out. | Provider request failed or timed out. |
+| extra monitor and accessory ports | `[5]` | Provider request failed or timed out. | `{"videoIds":[5]}` · pass |
+| Kubernetes | `[1,2]` | Provider request failed or timed out. | `{"videoIds":[1,2]}` · pass |
+| sourdough | `[]` | Provider request failed or timed out. | `{"videoIds":[]}` · pass |
+
+Video IDs refer to the fixed sample feed.
+
+- 1 — Deploy an app with Helm
+- 2 — Scaling Kubernetes workloads
+- 3 — Give your microphone a quieter room
+- 4 — A practical guide to bass fishing
+- 5 — Set up a USB-C dock
+- 6 — Make a budget spreadsheet
 
 ## Developer checks
 
