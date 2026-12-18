@@ -2,9 +2,17 @@ import { chosenTopicSchema, matchTopic, searchCacheKey, semanticCandidates, topi
 import { providers, streamTopics } from "./providers.mjs";
 import { readSavedTopics, readSearchResults, readSettings, saveSearchResults } from "./settings.mjs";
 
+function isYouTubeTab(sender) {
+  return sender?.id === chrome.runtime.id && sender.frameId === 0 &&
+    sender.url?.startsWith("https://www.youtube.com/");
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === "subscription-search-schema" && isYouTubeTab(sender)) respond(chosenTopicSchema);
+});
+
 chrome.runtime.onConnect.addListener(port => {
-  if (port.name !== "subscription-topics" || port.sender?.id !== chrome.runtime.id ||
-      port.sender?.frameId !== 0 || !port.sender?.url?.startsWith("https://www.youtube.com/")) return;
+  if (port.name !== "subscription-topics" || !isYouTubeTab(port.sender)) return;
 
   const controller = new AbortController();
   let active = false;

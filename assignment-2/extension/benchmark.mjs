@@ -11,11 +11,11 @@ const feed = [
 ];
 
 const tasks = [
-  { name: "Related wording", query: "How do I reduce echo when recording my voice?", expected: [3] },
-  { name: "Beginner and duration", query: "Show me a beginner video under 10 minutes about deploying an app on Kubernetes.", expected: [1] },
-  { name: "Disambiguation", query: "My desk needs extra ports for a monitor and peripherals. What should I watch?", expected: [5] },
-  { name: "Exact subject", query: "Show videos about Kubernetes, for beginners or advanced users.", expected: [1, 2] },
-  { name: "No matching video", query: "How do I bake sourdough bread?", expected: [] },
+  { name: "Related wording", query: "room echo recording", expected: [3] },
+  { name: "Beginner and duration", query: "beginner Kubernetes deployment under 10 minutes", expected: [1] },
+  { name: "Disambiguation", query: "extra monitor and accessory ports", expected: [5] },
+  { name: "Exact subject", query: "Kubernetes", expected: [1, 2] },
+  { name: "No matching video", query: "sourdough", expected: [] },
 ];
 
 export const geminiBaseline = ["gemini", "gemini-flash"];
@@ -85,7 +85,7 @@ async function runTask({ provider, model, input, output }, key, task, stream) {
   const cost = measured ? attempts.reduce((total, attempt) =>
     total + (input * attempt.usage.input + output * attempt.usage.output) / 1_000_000, 0) : null;
   return {
-    name: task.name, expected: task.expected, result, error,
+    name: task.name, query: task.query, expected: task.expected, result, error,
     success: result !== undefined && result.length === task.expected.length && task.expected.every(id => result.includes(id)),
     validJson: validJson(attempts[0]), attempts: attempts.length, cost,
     firstMatch, latency: performance.now() - start,
@@ -132,13 +132,20 @@ export function benchmarkMarkdown(runs) {
     lines.push("| " + [model, success + "/" + results.length, valid + "/" + results.length,
       median(results.map(row => row.firstMatch)), median(results.map(row => row.latency)), cost].join(" | ") + " |");
   }
-  for (const { model, results } of runs) {
-    lines.push("", model);
-    for (const row of results) {
-      const result = row.result === undefined ? row.error : (row.result.join(", ") || "no matches");
-      lines.push("- " + row.name + " — " + (row.success ? "pass" : "fail") + " — " + result +
-        " (expected " + (row.expected.join(", ") || "no matches") + ", " + row.attempts + " attempt(s))");
-    }
+  lines.push("", "### Replies for each search", "",
+    "| Search term | Expected IDs | " + runs.map(run => run.model).join(" | ") + " |",
+    "| --- | --- | " + runs.map(() => "---").join(" | ") + " |");
+  for (const [index, task] of tasks.entries()) {
+    const replies = runs.map(({ results }) => {
+      const row = results[index];
+      if (row.result === undefined) return row.error;
+      const reply = JSON.stringify({ videoIds: row.result });
+      return "`" + reply + "` · " + (row.success ? "pass" : "fail") +
+        (row.attempts > 1 ? " after retry" : "");
+    });
+    lines.push("| " + [task.query, "`" + JSON.stringify(task.expected) + "`", ...replies].join(" | ") + " |");
   }
+  lines.push("", "Video IDs refer to the fixed sample feed:", "");
+  for (const video of feed) lines.push("- " + video.id + " — " + video.title);
   return lines.join("\n");
 }

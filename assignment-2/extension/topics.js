@@ -63,6 +63,19 @@ const SubscriptionTopics = (() => {
     apply.append(icon);
     form.append(input, apply);
     const disclosure = makeElement("p", "Sends your search and available video details to your selected AI provider.");
+    const schema = makeElement("details", "", "subs-only-search-schema");
+    const schemaPreview = makeElement("pre");
+    schema.append(makeElement("summary", "JSON schema"), schemaPreview);
+    schema.addEventListener("toggle", async () => {
+      if (!schema.open || schemaPreview.textContent) return;
+      schemaPreview.textContent = "Loading schema…";
+      try {
+        const definition = await chrome.runtime.sendMessage({ type: "subscription-search-schema" });
+        schemaPreview.textContent = definition ? JSON.stringify(definition, null, 2) : "Schema unavailable.";
+      } catch {
+        schemaPreview.textContent = "Schema unavailable.";
+      }
+    });
     const status = makeElement("p");
     status.setAttribute("role", "status");
     const results = makeElement("section");
@@ -78,7 +91,7 @@ const SubscriptionTopics = (() => {
     resultLabel.append(heading, refresh, dismiss);
     results.append(resultLabel, grid);
     results.hidden = true;
-    controls.append(form, disclosure, status, results);
+    controls.append(form, disclosure, schema, status, results);
 
     const candidates = [...videos].sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
     const byId = new Map(candidates.map((video, index) => [index + 1, video]));

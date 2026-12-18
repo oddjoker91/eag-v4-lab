@@ -190,3 +190,15 @@ html[dark] #subscriptions-only-feed {
 }
 #subscriptions-only-feed .subs-only-search-label h2 { margin: 0; overflow-wrap: anywhere; }
 #subscriptions-only-feed .subs-only-search-label button { padding: 2px 9px; }
+
+#subscriptions-only-feed .subs-only-search-schema {
+  margin: 10px 0;
+  max-width: 520px;
+}
+#subscriptions-only-feed .subs-only-search-schema summary { cursor: pointer; }
+#subscriptions-only-feed .subs-only-search-schema pre {
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--subscriptions-divider);
+  border-radius: 8px;
+}

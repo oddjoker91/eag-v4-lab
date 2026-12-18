@@ -49,4 +49,7 @@ test("runs Flash-Lite and Flash on the same Gemini key and task set", async () =
   assert.equal(calls.get(runs[0].model).length, 5);
   assert.deepEqual(calls.get(runs[0].model), calls.get(runs[1].model));
   assert.ok(runs[1].results[0].cost > runs[0].results[0].cost);
+  const report = benchmarkMarkdown(runs);
+  assert.match(report, /Search term \| Expected IDs \| gemini-3.5-flash-lite \| gemini-3.6-flash/);
+  assert.ok(report.includes('| sourdough | `[]` | `{"videoIds":[]}` · pass | `{"videoIds":[]}` · pass |'));
 });
