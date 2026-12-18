@@ -18,13 +18,12 @@ const tasks = [
   { name: "No matching video", query: "sourdough", expected: [] },
 ];
 
-export function defaultBaseline(keys) {
-  return ["gemini", keys.claude?.trim() ? "claude" : "gemini-flash"];
-}
+export const defaultBaseline = ["gemini-hydrogen", "gemini-flash"];
 
 const flash2026Rate = new Date() < new Date("2027-01-01T00:00:00Z");
 export const benchmarkModels = {
   gemini: { provider: "gemini", model: providers.gemini.model, input: 0.30, output: 2.50 },
+  "gemini-hydrogen": { provider: "gemini", model: "gemini-4-hydrogen", input: 1.50, output: 7.50 },
   "gemini-flash": { provider: "gemini", model: "gemini-3.6-flash",
     input: flash2026Rate ? 0.75 : 1.50, output: flash2026Rate ? 3.75 : 7.50 },
   claude: { provider: "claude", model: providers.claude.model, input: 0.10, output: 0.50 },
@@ -57,7 +56,8 @@ async function runTask({ provider, model, input, output }, key, task, stream) {
           if (Number.isInteger(value)) attempt.usage[type] = value;
         }
       };
-      for await (const text of stream(provider, key, prompt, signal, model, chosenTopicSchema, onEvent)) {
+      const options = provider === "gemini" ? { thinkingLevel: "LOW" } : undefined;
+      for await (const text of stream(provider, key, prompt, signal, model, chosenTopicSchema, onEvent, options)) {
         attempt.text += text;
         yield text;
       }

@@ -8,11 +8,9 @@ const modelPair = document.querySelector("#model-pair");
 const results = document.querySelector("#results");
 const report = document.querySelector("#report");
 let keys;
-let selected;
 try {
   ({ keys } = await readSettings());
-  selected = defaultBaseline(keys);
-  modelPair.textContent = selected.map(name => benchmarkModels[name].model).join(" vs. ");
+  modelPair.textContent = defaultBaseline.map(name => benchmarkModels[name].model).join(" vs. ");
   run.disabled = !keys.gemini?.trim();
   if (run.disabled) status.textContent = "Save your Gemini API key in the extension popup, then reopen this page.";
 } catch {
@@ -24,7 +22,7 @@ form.addEventListener("submit", async event => {
   run.disabled = true;
   results.hidden = true;
   try {
-    const runs = await runBenchmark(selected, keys, progress => { status.textContent = progress; });
+    const runs = await runBenchmark(defaultBaseline, keys, progress => { status.textContent = progress; });
     report.value = benchmarkMarkdown(runs);
     results.hidden = false;
     status.textContent = "Benchmark finished. Copy the results for your README.";

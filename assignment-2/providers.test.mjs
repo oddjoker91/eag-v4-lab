@@ -72,3 +72,19 @@ test("finishes at the provider's completion event even if the connection stays o
   assert.deepEqual(chunks, ['{"topics":[]}']);
   assert.equal(cancelled, true);
 });
+
+test("Gemini benchmark model override uses the same streaming API and low thinking", async t => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.match(url, /gemini-4-hydrogen:streamGenerateContent\?alt=sse$/);
+    assert.equal(options.headers["x-goog-api-key"], "fixture-key");
+    const request = JSON.parse(options.body);
+    assert.equal(request.generationConfig.thinkingConfig.thinkingLevel, "LOW");
+    return new Response('data: {"candidates":[{"content":{"parts":[{"text":"{}"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":8,"candidatesTokenCount":2}}\n\n');
+  });
+  const chunks = [];
+  const usage = [];
+  for await (const text of streamTopics("gemini", "fixture-key", "Search", undefined, "gemini-4-hydrogen",
+    undefined, event => usage.push(event.usageMetadata), { thinkingLevel: "LOW" })) chunks.push(text);
+  assert.deepEqual(chunks, ["{}"]);
+  assert.deepEqual(usage, [{ promptTokenCount: 8, candidatesTokenCount: 2 }]);
+});

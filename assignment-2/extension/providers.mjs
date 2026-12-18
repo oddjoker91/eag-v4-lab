@@ -6,7 +6,7 @@ export const providers = {
   claude: { label: "Claude", model: "claude-haiku-5-5" },
 };
 
-function providerRequest(provider, key, prompt, model, outputSchema) {
+function providerRequest(provider, key, prompt, model, outputSchema, { thinkingLevel } = {}) {
   const headers = { "Content-Type": "application/json" };
   switch (provider) {
     case "openai":
@@ -27,6 +27,7 @@ function providerRequest(provider, key, prompt, model, outputSchema) {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: "application/json", responseJsonSchema: outputSchema, maxOutputTokens: 1024,
+            ...(thinkingLevel && { thinkingConfig: { thinkingLevel } }),
           },
         },
       };
@@ -63,8 +64,8 @@ async function* events(body) {
   if (data.length && data[0] !== "[DONE]") yield JSON.parse(data.join("\n"));
 }
 
-export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model, outputSchema = schema, observeEvent) {
-  const { url, headers, body } = providerRequest(provider, key, prompt, model, outputSchema);
+export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model, outputSchema = schema, observeEvent, options) {
+  const { url, headers, body } = providerRequest(provider, key, prompt, model, outputSchema, options);
   const label = providers[provider].label;
   const deadline = new AbortController();
   const requestSignal = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;

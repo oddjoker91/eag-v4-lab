@@ -6,7 +6,7 @@ const keys = {
   openai: process.env.OPENAI_API_KEY,
 };
 const args = process.argv.slice(2);
-const selected = args.length ? args : defaultBaseline(keys);
+const selected = args.length ? args : defaultBaseline;
 
 if (selected.length !== 2 || new Set(selected).size !== 2 ||
     selected.some(name => !Object.hasOwn(benchmarkModels, name))) {
