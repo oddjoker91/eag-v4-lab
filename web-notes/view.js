@@ -1,7 +1,6 @@
 import { downloadNotes } from "./export.js";
 import { selectRegion } from "./selection.js";
-import { sourceFor } from "./source.js";
-import { createProject, ensureProject, getImage, getWorkspace, removeCapture, selectProject } from "./storage.js";
+import { createProject, deleteProject, getImage, getWorkspace, removeCapture, selectProject } from "./storage.js";
 
 const popup = document.body.classList.contains("popup");
 const title = document.querySelector("#title");
@@ -11,9 +10,13 @@ const error = document.querySelector("#error");
 const list = document.querySelector("#slides");
 const picker = document.querySelector("#projects");
 const download = document.querySelector("#download");
+const capture = document.querySelector("#capture");
+const newProject = document.querySelector("#new-project");
+const deleteButton = document.querySelector("#delete-project");
 const newDialog = document.querySelector("#new-dialog");
 const name = document.querySelector("#project-name");
 const removeDialog = document.querySelector("#remove-dialog");
+const deleteDialog = document.querySelector("#delete-dialog");
 const rendered = new Map();
 const pendingDrafts = new Set();
 const changes = new BroadcastChannel("capture-notes");
@@ -21,6 +24,8 @@ let currentKey;
 let refreshVersion = 0;
 let removeId;
 let downloading = false;
+let canCapture = false;
+let startingCapture = false;
 
 const imageIds = new WeakMap();
 const images = new IntersectionObserver(entries => {
@@ -59,17 +64,13 @@ function refreshView() {
 
 async function init() {
   const [tab] = popup ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
-  const source = popup ? sourceFor(tab?.url, tab?.title) : null;
-  const legacyKey = popup ? source?.key : new URLSearchParams(location.search).get("key");
-  await ensureProject(legacyKey);
+  canCapture = /^https?:\/\//.test(tab?.url ?? "");
   changes.onmessage = refreshView;
   window.addEventListener("focus", refreshView);
 
   if (popup) {
-    const capture = document.querySelector("#capture");
-    capture.disabled = !source;
-    if (!source) capture.title = "Open a web page to capture a region.";
     capture.addEventListener("click", async () => {
+      startingCapture = true;
       capture.disabled = true;
       showError();
       try {
@@ -82,7 +83,8 @@ async function init() {
       } catch (error) {
         showError(error.message);
       } finally {
-        capture.disabled = false;
+        startingCapture = false;
+        capture.disabled = !currentKey || !canCapture;
       }
     });
     document.querySelector("#open-project").addEventListener("click", async () => {
@@ -101,13 +103,13 @@ async function init() {
   }
 
   picker.addEventListener("change", () => mutate(() => selectProject(picker.value)));
-  document.querySelector("#new-project").addEventListener("click", () => {
+  newProject.addEventListener("click", () => {
     name.value = "";
     name.setCustomValidity("");
     newDialog.showModal();
   });
   name.addEventListener("input", () => name.setCustomValidity(""));
-  for (const dialog of [newDialog, removeDialog]) {
+  for (const dialog of [newDialog, removeDialog, deleteDialog]) {
     dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());
   }
   newDialog.addEventListener("submit", event => {
@@ -129,6 +131,22 @@ async function init() {
     mutate(() => removeCapture(id)).then(() => {
       if (document.activeElement !== document.body) return;
       (list.querySelector(".remove-capture") ?? picker).focus();
+    });
+  });
+
+  deleteButton.addEventListener("click", () => {
+    document.querySelector("#delete-description").textContent =
+      `Delete “${title.textContent}” and all its captures and notes?`;
+    deleteDialog.showModal();
+  });
+  deleteDialog.addEventListener("submit", event => {
+    event.preventDefault();
+    const key = currentKey;
+    deleteDialog.close();
+    mutate(() => deleteProject(key)).then(() => {
+      if (!currentKey && document.activeElement === document.body) {
+        (picker.disabled ? newProject : picker).focus();
+      }
     });
   });
 
@@ -174,19 +192,34 @@ async function refresh() {
   const project = projects.find(project => project.key === key);
   if (key !== currentKey) {
     if (removeDialog.open) removeDialog.close();
+    if (deleteDialog.open) deleteDialog.close();
     if (currentKey) window.scrollTo(0, 0);
     currentKey = key;
   }
-  title.textContent = project.title;
-  title.title = project.title;
-  count.textContent = `${slides.length} ${slides.length === 1 ? "capture" : "captures"}`;
-  if (picker.options.length !== projects.length) {
+  title.textContent = project?.title ?? "Choose a project";
+  title.title = project?.title ?? "";
+  count.textContent = project ? `${slides.length} ${slides.length === 1 ? "capture" : "captures"}` : "";
+  const available = new Set(projects.map(project => project.key));
+  if (picker.options.length !== projects.length + 1
+      || [...picker.options].some(option => option.value && !available.has(option.value))) {
     const sorted = projects.sort((a, b) => a.title.localeCompare(b.title));
-    picker.replaceChildren(...sorted.map(project => new Option(project.title, project.key)));
+    const placeholder = new Option("Select a project", "");
+    placeholder.disabled = true;
+    picker.replaceChildren(placeholder, ...sorted.map(project => new Option(project.title, project.key)));
   }
-  picker.value = key;
+  picker.disabled = !projects.length;
+  picker.value = key ?? "";
+  newProject.classList.toggle("secondary", Boolean(project));
+  deleteButton.hidden = !project;
+  if (capture) {
+    capture.disabled = !project || !canCapture || startingCapture;
+    capture.title = !project ? "Create or choose a project first."
+      : canCapture ? "" : "Open a web page to capture a region.";
+  }
   download.disabled = downloading || !slides.length;
-  message.textContent = popup
+  message.textContent = !project
+    ? "Create a named project or choose an existing one to start collecting captures."
+    : popup
     ? "Start a capture on any web page to add it to this project."
     : "Open Web Notes on a web page and start a capture to add it here.";
   message.hidden = Boolean(slides.length);
@@ -199,7 +232,7 @@ async function refresh() {
     rendered.delete(id);
   }
   for (const [index, slide] of slides.entries()) {
-    const card = rendered.get(slide.id) ?? addSlide(slide, project.url);
+    const card = rendered.get(slide.id) ?? addSlide(slide, project?.url);
     card.update(slide, index + 1);
   }
 }

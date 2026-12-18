@@ -58,22 +58,6 @@ async function write(stores, operation) {
   await done;
 }
 
-export async function ensureProject(preferredKey) {
-  await write(["projects", "slides", "settings"], async transaction => {
-    const settings = transaction.objectStore("settings");
-    if (await resultOf(settings.get("currentProject"))) return;
-    const projects = transaction.objectStore("projects");
-    const preferred = preferredKey && await resultOf(projects.get(preferredKey));
-    const latest = preferred ? null : await resultOf(transaction.objectStore("slides").openCursor(null, "prev"));
-    let key = preferred?.key ?? latest?.value.key;
-    if (!key) {
-      key = crypto.randomUUID();
-      await resultOf(projects.add({ key, title: "Research notes" }));
-    }
-    await resultOf(settings.put(key, "currentProject"));
-  });
-}
-
 export async function getWorkspace() {
   const db = await database();
   const transaction = db.transaction(["settings", "projects", "slides"]);
@@ -81,7 +65,9 @@ export async function getWorkspace() {
     resultOf(transaction.objectStore("settings").get("currentProject")),
     resultOf(transaction.objectStore("projects").getAll())
   ]);
-  const slides = await resultOf(transaction.objectStore("slides").index("project").getAll(key));
+  const slides = key === undefined
+    ? []
+    : await resultOf(transaction.objectStore("slides").index("project").getAll(key));
   return { key, projects, slides };
 }
 
@@ -170,6 +156,24 @@ export async function removeCapture(id) {
     await Promise.all([
       resultOf(transaction.objectStore("slides").delete(id)),
       resultOf(transaction.objectStore("images").delete(id))
+    ]);
+  });
+}
+
+export async function deleteProject(key) {
+  if (!key) throw new Error("Choose a project to delete.");
+  await write(["projects", "settings", "slides", "images"], async transaction => {
+    const slides = transaction.objectStore("slides");
+    const images = transaction.objectStore("images");
+    const settings = transaction.objectStore("settings");
+    const [ids, current] = await Promise.all([
+      resultOf(slides.index("project").getAllKeys(key)),
+      resultOf(settings.get("currentProject"))
+    ]);
+    await Promise.all([
+      resultOf(transaction.objectStore("projects").delete(key)),
+      ...ids.flatMap(id => [resultOf(slides.delete(id)), resultOf(images.delete(id))]),
+      ...(current === key ? [resultOf(settings.delete("currentProject"))] : [])
     ]);
   });
 }

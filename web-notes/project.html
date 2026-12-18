@@ -21,6 +21,7 @@
         </div>
         <div class="actions">
           <button id="download" class="secondary" type="button">Download notes</button>
+          <button id="delete-project" class="secondary" type="button" hidden>Delete project</button>
         </div>
       </div>
     </header>
@@ -45,6 +46,16 @@
         <div class="actions">
           <button class="secondary" type="button" data-cancel autofocus>Cancel</button>
           <button class="danger" value="remove">Remove capture</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+      <form method="dialog">
+        <h2 id="delete-title">Delete project?</h2>
+        <p id="delete-description"></p>
+        <div class="actions">
+          <button class="secondary" type="button" data-cancel autofocus>Cancel</button>
+          <button class="danger" value="delete">Delete project</button>
         </div>
       </form>
     </dialog>
