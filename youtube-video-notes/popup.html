@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page Capture Notes</title>
+  <link rel="stylesheet" href="view.css">
+  <script type="module" src="view.js"></script>
+</head>
+<body class="popup">
+  <main>
+    <header>
+      <div class="brand">Page Capture Notes</div>
+      <h1 id="title">Loading project…</h1>
+      <p id="site"></p>
+      <div id="actions" class="actions" hidden>
+        <button id="capture" type="button">Start capture</button>
+        <button id="open-project" class="secondary" type="button">Open project</button>
+      </div>
+    </header>
+    <p id="message" role="status" hidden></p>
+    <ol id="slides" aria-label="Captures in order"></ol>
+  </main>
+</body>
+</html>
