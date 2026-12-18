@@ -33,4 +33,6 @@ Choose **AI summary**, select saved notes, screenshots, or both, then click **Ge
 
 Each model reply uses a JSON object with a `bullets` array containing one to six non-empty strings. Web Notes validates every reply and retries once with the validation error before showing a failure.
 
+Open **Benchmark** in the summary dialog after saving a Gemini API key. It runs five synthetic cases on both Gemini 4 Hydrogen and Gemini 3.8 Flash with low thinking, using the same streaming preview, validation, and retry logic as summaries. Download the Markdown report for success rates, first-pass valid JSON, retries, median time to the first bullet, total latency, and estimated standard-tier cost. The benchmark sends only synthetic inputs and saves the latest completed report in this Chrome profile.
+
 Chrome on-device AI may need to download a model on supported devices. Online providers use separate API keys and receive the selected material when you generate a summary. Web Notes saves keys in this Chrome profile, separately from Assignment 2.

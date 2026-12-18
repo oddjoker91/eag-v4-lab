@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Notes · Gemini benchmark</title>
+  <link rel="icon" href="icons/web-notes-32.png">
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="view.css">
+  <script type="module" src="benchmark-view.js"></script>
+</head>
+<body class="project">
+  <main>
+    <header>
+      <div class="brand"><img src="icons/web-notes-48.png" width="32" height="32" alt=""> Web Notes</div>
+      <h1>Gemini benchmark</h1>
+      <p>Compare Gemini 4 Hydrogen and Gemini 3.8 Flash on five synthetic notes and screenshot cases. The benchmark uses your saved Gemini key and sends only test material to Google.</p>
+      <div class="actions benchmark-actions">
+        <button id="run-benchmark" type="button" disabled>Run benchmark</button>
+        <button id="stop-benchmark" class="secondary" type="button" hidden>Stop</button>
+        <button id="download-benchmark" class="secondary" type="button" disabled>Download results</button>
+        <a href="ai-settings.html">AI settings</a>
+        <a href="project.html">Back to project</a>
+      </div>
+    </header>
+    <p id="benchmark-status" role="status"></p>
+    <section id="benchmark-results" aria-label="Benchmark results" hidden>
+      <div class="benchmark-table">
+        <table>
+          <thead>
+            <tr><th scope="col">Model</th><th scope="col">Success</th><th scope="col">First-pass valid JSON</th><th scope="col">Retries</th><th scope="col">Median first bullet</th><th scope="col">Median total</th><th scope="col">Estimated cost</th></tr>
+          </thead>
+          <tbody id="benchmark-rows"></tbody>
+        </table>
+      </div>
+      <p class="benchmark-method">Success requires every expected fact. Cost estimates use standard paid rates, including retries and intermediate calls. An em dash means usage or timing data was unavailable.</p>
+      <details>
+        <summary>Case results and model replies</summary>
+        <pre id="benchmark-details"></pre>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

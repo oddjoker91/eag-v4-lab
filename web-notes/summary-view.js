@@ -9,8 +9,6 @@ export function setupSummary(button, onSave) {
   const disclosure = document.querySelector("#summary-disclosure");
   const source = document.querySelector("#summary-source");
   const status = document.querySelector("#summary-status");
-  const livePreview = document.querySelector("#summary-preview");
-  const resultField = document.querySelector("#summary-result-field");
   const result = document.querySelector("#summary-result");
   const generate = document.querySelector("#summary-generate");
   const save = document.querySelector("#summary-save");
@@ -34,7 +32,14 @@ export function setupSummary(button, onSave) {
     result.readOnly = inactive;
     save.disabled = inactive || !result.value.trim() || result.value.trim() === project?.summary;
     cancel.textContent = controller ? "Stop" : "Close";
-    if (!controller) livePreview.hidden = true;
+  }
+
+  function showResult(text) {
+    if (result.value === text) return;
+    const scroll = result.scrollTop;
+    const follow = result.scrollHeight - result.clientHeight - scroll < 4;
+    result.value = text;
+    result.scrollTop = follow ? result.scrollHeight : scroll;
   }
 
   function close() {
@@ -45,8 +50,7 @@ export function setupSummary(button, onSave) {
 
   function open() {
     opened = true;
-    result.value = project?.summary ?? "";
-    resultField.hidden = !result.value;
+    showResult(project?.summary ?? "");
     status.textContent = captureCount ? "" : "Add a capture to generate a summary.";
     updateControls();
     dialog.showModal();
@@ -77,6 +81,7 @@ export function setupSummary(button, onSave) {
     const projectKey = project.key;
     const selectedSource = source.value;
     const run = new AbortController();
+    const previous = result.value;
     controller = run;
     const { signal } = run;
     status.textContent = "Preparing summary…";
@@ -97,21 +102,20 @@ export function setupSummary(button, onSave) {
         preview(raw) {
           if (signal.aborted || controller !== run) return;
           const bullets = previewBullets(raw);
-          livePreview.textContent = bullets;
-          livePreview.hidden = !bullets;
+          if (bullets) showResult(bullets);
         }
       });
       if (signal.aborted || controller !== run) return;
       await saveProjectSummary(projectKey, text);
       if (controller === run) {
         project = { ...project, summary: text };
-        result.value = text;
-        resultField.hidden = false;
+        showResult(text);
         progress("Summary added at the end of the project.");
       }
       onSave();
     } catch (error) {
       if (controller === run) {
+        showResult(previous);
         status.textContent = signal.aborted ? "Generation stopped." : error.message;
       }
     } finally {
@@ -148,9 +152,8 @@ export function setupSummary(button, onSave) {
       if (project?.key !== next?.key || !nextProvider) close();
       else if (provider !== nextProvider) controller?.abort();
     }
-    if (dialog.open && result.value === (project?.summary ?? "")) {
-      result.value = next?.summary ?? "";
-      resultField.hidden = !result.value;
+    if (dialog.open && !controller && result.value === (project?.summary ?? "")) {
+      showResult(next?.summary ?? "");
     }
     project = next;
     captureCount = count;

@@ -253,11 +253,14 @@ dialog::backdrop { background: var(--backdrop); }
 dialog input { width: 100%; margin-top: 5px; }
 #summary-dialog { width: min(92vw, 520px); }
 .summary-provider-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; font-size: .85rem; margin-bottom: 12px; }
+.summary-links { display: flex; flex-wrap: wrap; gap: 12px; }
 #summary-provider { margin: 0; color: var(--ink-muted); }
 #summary-result-field { margin-top: 12px; }
 #summary-status, #summary-disclosure { color: var(--ink-muted); font-size: .85rem; margin: 10px 0 0; }
-#summary-status:empty { display: none; }
-#summary-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow-y: auto; }
+#summary-status { height: 3em; overflow-y: auto; }
+#summary-result { height: clamp(110px, 28vh, 200px); }
+.summary-actions { display: grid; grid-template-columns: 1fr 1.25fr .8fr; }
+.summary-actions button { min-width: 0; }
 #project-summary {
   margin-top: 18px;
   padding: clamp(12px, 2.5vw, 24px);
@@ -270,6 +273,12 @@ dialog input { width: 100%; margin-top: 5px; }
 .settings-card input { width: 100%; }
 .settings-card p { color: var(--ink-muted); font-size: .85rem; }
 .settings-card .actions { align-items: center; }
+.benchmark-actions { align-items: center; }
+.benchmark-table { overflow-x: auto; }
+.benchmark-table table { border-collapse: collapse; width: 100%; background: var(--panel); text-align: left; }
+.benchmark-table :is(th, td) { border-bottom: 1px solid var(--border); padding: 8px; }
+.benchmark-method { color: var(--ink-muted); font-size: .85rem; }
+#benchmark-details { white-space: pre-wrap; overflow-wrap: anywhere; }
 #remove-key { margin-top: 8px; }
 #settings-status:empty { display: none; }
 button.danger { color: #fff; background: var(--danger); }

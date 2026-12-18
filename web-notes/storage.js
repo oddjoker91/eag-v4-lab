@@ -108,6 +108,15 @@ export async function readAISettings() {
   return normalizeAISettings(settings);
 }
 
+export async function readBenchmark() {
+  const db = await database();
+  return resultOf(db.transaction("settings").objectStore("settings").get("benchmark"));
+}
+
+export async function saveBenchmark(report) {
+  await write(["settings"], transaction => resultOf(transaction.objectStore("settings").put(report, "benchmark")));
+}
+
 function normalizeAISettings({ provider, geminiKey, keys = {} } = {}) {
   return {
     provider,

@@ -83,7 +83,10 @@
         <h2 id="summary-title">AI summary</h2>
         <div class="summary-provider-row">
           <p id="summary-provider"></p>
-          <a id="summary-settings" href="ai-settings.html?return=summary">Change provider</a>
+          <div class="summary-links">
+            <a href="benchmark.html">Benchmark</a>
+            <a id="summary-settings" href="ai-settings.html?return=summary">Change provider</a>
+          </div>
         </div>
         <label for="summary-source">Summarize</label>
         <div class="project-select">
@@ -95,12 +98,11 @@
         </div>
         <p id="summary-disclosure" hidden></p>
         <p id="summary-status" role="status"></p>
-        <p id="summary-preview" aria-label="Live summary preview" hidden></p>
-        <div id="summary-result-field" hidden>
+        <div id="summary-result-field">
           <label for="summary-result">Summary</label>
-          <textarea id="summary-result" rows="6"></textarea>
+          <textarea id="summary-result" rows="6" placeholder="Your summary will appear here."></textarea>
         </div>
-        <div class="actions">
+        <div class="actions summary-actions">
           <button id="summary-generate" type="submit">Generate</button>
           <button id="summary-save" class="secondary" type="button" disabled>Save summary</button>
           <button id="summary-cancel" class="secondary" type="button">Close</button>

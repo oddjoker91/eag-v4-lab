@@ -101,6 +101,43 @@ function geminiText(result) {
     .filter(part => !part.thought && part.text).map(part => part.text).join("");
 }
 
+export async function promptGeminiBenchmark({ model, key, instructions, text, image, signal, preview, onUsage }) {
+  const input = [{ type: "text", text }];
+  if (image) input.push({ type: "image", mime_type: imageType, data: await encodeScreenshot(image) });
+  const response = await fetch(`${providers.get("gemini").origin}/v1beta/interactions?alt=sse`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Api-Revision": "2026-05-20",
+      "x-goog-api-key": key
+    },
+    body: JSON.stringify({
+      model, input, system_instruction: instructions, stream: true, store: false,
+      generation_config: { thinking_level: "low", max_output_tokens: 4096 },
+      response_format: { type: "text", mime_type: "application/json", schema: summarySchema }
+    }),
+    signal,
+    redirect: "error"
+  });
+  if (!response.ok) throw new Error(`Gemini returned HTTP ${response.status}.`);
+  if (!response.body) throw new Error("Gemini returned no response stream.");
+  let output = "";
+  let complete = false;
+  for await (const event of serverEvents(response.body)) {
+    if (event.event_type === "error") throw new Error("Gemini stopped before completing the response.");
+    if (event.event_type === "interaction.completed") {
+      onUsage(event.interaction?.usage);
+      complete = true;
+    }
+    if (event.event_type === "step.delta" && event.delta?.type === "text") {
+      output += event.delta.text ?? "";
+      preview(output);
+    }
+  }
+  if (!complete) throw new Error("Gemini closed the stream before reporting completion.");
+  return output;
+}
+
 async function* serverEvents(stream) {
   let pending = "";
   let data = [];
