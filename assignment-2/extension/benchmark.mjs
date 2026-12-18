@@ -18,7 +18,7 @@ const tasks = [
   { name: "No matching video", query: "sourdough", expected: [] },
 ];
 
-export const geminiBaseline = ["gemini", "gemini-flash"];
+export const defaultBaseline = ["gemini", "claude"];
 
 const flash2026Rate = new Date() < new Date("2027-01-01T00:00:00Z");
 export const benchmarkModels = {

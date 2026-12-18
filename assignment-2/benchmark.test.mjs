@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { benchmarkMarkdown, runBenchmark } from "./extension/benchmark.mjs";
+import { benchmarkMarkdown, defaultBaseline, runBenchmark } from "./extension/benchmark.mjs";
 
 test("scores both providers using the same fixed searches and includes retry cost", async () => {
   const prompts = { gemini: [], claude: [] };
@@ -22,7 +22,7 @@ test("scores both providers using the same fixed searches and includes retry cos
     const index = prompts[provider].length - (provider === "gemini" ? 2 : 1);
     yield JSON.stringify({ videoIds: results[index] });
   }
-  const runs = await runBenchmark(["gemini", "claude"], { gemini: "fixture-key", claude: "fixture-key" }, undefined, simulate);
+  const runs = await runBenchmark(defaultBaseline, { gemini: "fixture-key", claude: "fixture-key" }, undefined, simulate);
   assert.equal(prompts.gemini[0], prompts.claude[0]);
   assert.match(prompts.gemini[1], /failed validation/);
   assert.deepEqual(prompts.gemini.slice(2), prompts.claude.slice(1));
