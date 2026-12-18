@@ -1,4 +1,4 @@
-# Page Capture Notes
+# Web Notes
 
 A standalone Chrome extension for gathering web screenshots into slide-style projects. Each slide contains a cropped image, a link to the URL at capture time, and editable notes. Captures appear in the order you save them.
 
@@ -6,8 +6,10 @@ A standalone Chrome extension for gathering web screenshots into slide-style pro
 
 1. Open `chrome://extensions` in Chrome.
 2. Turn on **Developer mode** and click **Load unpacked**.
-3. Select this `youtube-video-notes` folder, which contains `manifest.json`.
-4. Use Chrome’s Extensions menu to open **Page Capture Notes**. Pin it for quick access.
+3. Select this `web-notes` folder, which contains `manifest.json`.
+4. Use Chrome’s Extensions menu to open **Web Notes**. Pin it for quick access.
+
+If you already installed the extension under its previous name, copy these files into the original unpacked folder and click **Reload** on its extension card. Keeping the original folder path keeps Chrome’s extension ID and your existing projects.
 
 ## Use
 

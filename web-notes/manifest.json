@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Page Capture Notes",
-  "version": "1.0.0",
+  "name": "Web Notes",
+  "version": "1.0.1",
   "description": "Capture a region of a web page and write notes underneath it.",
   "permissions": ["activeTab", "scripting", "unlimitedStorage"],
   "background": { "service_worker": "worker.js", "type": "module" },
-  "action": { "default_popup": "popup.html", "default_title": "Page Capture Notes" }
+  "action": { "default_popup": "popup.html", "default_title": "Web Notes" }
 }
