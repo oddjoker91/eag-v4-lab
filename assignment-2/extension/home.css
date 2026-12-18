@@ -156,3 +156,74 @@ html[dark] #subscriptions-only-feed {
   border: 1px solid var(--subscriptions-divider);
   border-radius: 8px;
 }
+
+#subscriptions-only-feed .subs-only-topic-actions,
+#subscriptions-only-feed .subs-only-topic-actions form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#subscriptions-only-feed .subs-only-topic-actions { gap: 12px; }
+#subscriptions-only-feed .subs-only-topic-actions input {
+  box-sizing: border-box;
+  width: min(180px, 100%);
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+#subscriptions-only-feed .subs-only-topic-actions input::placeholder {
+  color: var(--subscriptions-secondary);
+}
+#subscriptions-only-feed .subs-only-topic-tabs button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#subscriptions-only-feed .subs-only-topic-actions form button {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+#subscriptions-only-feed .subs-only-search-icon {
+  position: relative;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  margin: 0 3px 3px 0;
+}
+#subscriptions-only-feed .subs-only-search-icon::after {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  width: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+  transform: rotate(45deg);
+}
+#subscriptions-only-feed .subs-only-search-chip {
+  display: inline-flex;
+  min-width: 0;
+}
+#subscriptions-only-feed .subs-only-search-chip button:first-child {
+  min-width: 0;
+  border-radius: 20px 0 0 20px;
+}
+#subscriptions-only-feed .subs-only-search-chip button:last-child {
+  border-left-width: 0;
+  border-radius: 0 20px 20px 0;
+  padding-inline: 11px;
+}
+#subscriptions-only-feed .subs-only-search-chip:has([aria-pressed="true"]) button:last-child {
+  background: var(--subscriptions-selected-bg);
+  border-color: var(--subscriptions-selected-bg);
+  color: var(--subscriptions-selected-text);
+}

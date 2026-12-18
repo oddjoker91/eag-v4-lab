@@ -6,7 +6,7 @@ export const providers = {
   claude: { label: "Claude", model: "claude-haiku-5-5" },
 };
 
-function providerRequest(provider, key, prompt, model) {
+function providerRequest(provider, key, prompt, model, outputSchema) {
   const headers = { "Content-Type": "application/json" };
   switch (provider) {
     case "openai":
@@ -15,7 +15,7 @@ function providerRequest(provider, key, prompt, model) {
         headers: { ...headers, Authorization: "Bearer " + key },
         body: {
           model, input: prompt, stream: true, store: false, max_output_tokens: 768,
-          text: { format: { type: "json_schema", name: "subscription_topics", strict: true, schema } },
+          text: { format: { type: "json_schema", name: "subscription_topics", strict: true, schema: outputSchema } },
         },
       };
     case "gemini":
@@ -26,7 +26,7 @@ function providerRequest(provider, key, prompt, model) {
         body: {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
-            responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 1024,
+            responseMimeType: "application/json", responseJsonSchema: outputSchema, maxOutputTokens: 1024,
           },
         },
       };
@@ -37,7 +37,7 @@ function providerRequest(provider, key, prompt, model) {
           "anthropic-dangerous-direct-browser-access": "true" },
         body: {
           model, max_tokens: 1024, stream: true, messages: [{ role: "user", content: prompt }],
-          output_config: { format: { type: "json_schema", schema } },
+          output_config: { format: { type: "json_schema", schema: outputSchema } },
         },
       };
   }
@@ -63,8 +63,8 @@ async function* events(body) {
   if (data.length && data[0] !== "[DONE]") yield JSON.parse(data.join("\n"));
 }
 
-export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model) {
-  const { url, headers, body } = providerRequest(provider, key, prompt, model);
+export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model, outputSchema = schema) {
+  const { url, headers, body } = providerRequest(provider, key, prompt, model, outputSchema);
   const label = providers[provider].label;
   const deadline = new AbortController();
   const requestSignal = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;

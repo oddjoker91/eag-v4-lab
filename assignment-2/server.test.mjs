@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { createTopicServer, groupTopics, validateReply } from "./server.mjs";
+import { matchTopic, topicCacheKey } from "./extension/topic-engine.mjs";
 
 const videos = [
   { id: 1, title: "Build a FastAPI endpoint" },
@@ -50,4 +51,27 @@ test("stops after the second invalid response", async () => {
   const events = [];
   await groupTopics(videos, async function* () { yield "invalid"; }, event => events.push(event));
   assert.deepEqual(events.map(event => event.type), ["chunk", "retry", "chunk", "error"]);
+});
+
+test("chosen topics send all candidate titles to the model and retry invalid IDs", async () => {
+  const prompts = [];
+  const events = [];
+  const feed = [{ id: 1, title: "Deploying workloads with Helm" }, { id: 2, title: "Acoustic guitar basics" }];
+  await matchTopic("Kubernetes", feed, async function* (prompt) {
+    prompts.push(prompt);
+    yield prompts.length === 1 ? '{"videoIds":[99]}' : '{"videoIds":[1]}';
+  }, event => events.push(event));
+  assert.match(prompts[0], /Deploying workloads with Helm/);
+  assert.match(prompts[0], /Acoustic guitar basics/);
+  assert.match(prompts[1], /Use only supplied integer IDs/);
+  assert.deepEqual(events.map(event => event.type), ["chunk", "retry", "chunk", "result"]);
+  assert.deepEqual(events.at(-1).topics, [{ label: "Kubernetes", videoIds: [1] }]);
+});
+
+test("chosen topics accept an empty reply and have their own cache keys", async () => {
+  const events = [];
+  await matchTopic("Travel", videos, async function* () { yield '{"videoIds":[]}'; }, event => events.push(event));
+  assert.deepEqual(events.at(-1), { type: "result", topics: [] });
+  const automaticKey = await topicCacheKey("openai", "model", videos);
+  assert.notEqual(automaticKey, await topicCacheKey("openai", "model", videos, "Travel"));
 });
