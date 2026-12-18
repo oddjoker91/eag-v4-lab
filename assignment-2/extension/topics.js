@@ -50,7 +50,7 @@ const SubscriptionTopics = (() => {
     const form = makeElement("form", "", "subs-only-topic-actions");
     const input = makeElement("input");
     input.type = "search";
-    input.maxLength = 60;
+    input.maxLength = 160;
     input.required = true;
     input.placeholder = "Search subscriptions";
     input.setAttribute("aria-label", "Search subscriptions");
@@ -62,7 +62,7 @@ const SubscriptionTopics = (() => {
     icon.setAttribute("aria-hidden", "true");
     apply.append(icon);
     form.append(input, apply);
-    const disclosure = makeElement("p", "Sends your search and recent video titles to your selected AI provider.");
+    const disclosure = makeElement("p", "Sends your search and available video details to your selected AI provider.");
     const status = makeElement("p");
     status.setAttribute("role", "status");
     const results = makeElement("section");
@@ -82,7 +82,7 @@ const SubscriptionTopics = (() => {
 
     const candidates = [...videos].sort((a, b) => a.id < b.id ? -1 : Number(a.id > b.id));
     const byId = new Map(candidates.map((video, index) => [index + 1, video]));
-    const snapshots = candidates.map(({ id, title, duration }) => ({ id, title, duration }));
+    const snapshots = candidates.map(({ id, title, duration, channel, snippet }) => ({ id, title, duration, channel, snippet }));
 
     function clearResults() {
       grid.replaceChildren();

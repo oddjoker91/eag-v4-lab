@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { createTopicServer, groupTopics, validateReply } from "./server.mjs";
-import { matchTopic, searchCacheKey, topicCacheKey } from "./extension/topic-engine.mjs";
+import { matchTopic, searchCacheKey, semanticCandidates, topicCacheKey, validTopic } from "./extension/topic-engine.mjs";
 
 const videos = [
   { id: 1, title: "Build a FastAPI endpoint" },
@@ -95,4 +95,23 @@ test("repeated search keys ignore case and extra spaces but remain separate by a
   assert.equal(cached, await searchCacheKey("account-a", " local compute "));
   assert.notEqual(cached, await searchCacheKey("account-b", "local compute"));
   assert.notEqual(cached, await searchCacheKey("account-a", "compute"));
+});
+
+test("semantic searches send feed metadata and accept full natural-language requests", async () => {
+  const query = "Show me a short beginner-friendly guide to deploying apps across a cluster";
+  const feed = semanticCandidates(videos, [
+    { channel: "Dev Desk", duration: "9:20", snippet: "Learn how Helm packages Kubernetes workloads." },
+    { duration: "1:20:10", snippet: "x".repeat(300) },
+  ]);
+  assert.equal(validTopic(query), true);
+  assert.equal(feed[0].durationSeconds, 560);
+  assert.equal(feed[1].durationSeconds, 4810);
+  assert.equal(feed[1].snippet.length, 240);
+  await matchTopic(query, feed, async function* (prompt) {
+    const payload = JSON.parse(prompt.split("\n").at(-1));
+    assert.equal(payload.topic, query);
+    assert.deepEqual(payload.videos, feed);
+    assert.match(prompt, /synonyms, acronyms, paraphrases/);
+    yield '{"videoIds":[1]}';
+  }, () => {});
 });

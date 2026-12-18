@@ -144,7 +144,7 @@ html[dark] #subscriptions-only-feed {
 }
 #subscriptions-only-feed .subs-only-topic-actions input {
   box-sizing: border-box;
-  width: min(180px, 100%);
+  width: min(360px, 100%);
   padding: 8px 12px;
   font: inherit;
   color: inherit;

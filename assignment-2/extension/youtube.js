@@ -118,7 +118,9 @@ const YouTube = (() => {
     const channel = label(byline);
     const browseId = [...objects(byline)].find(node => channelId.test(node.browseEndpoint?.browseId ?? ""))
       ?.browseEndpoint.browseId;
-    return { id, title, channel, channelId: browseId, duration };
+    const snippet = label(classic?.descriptionSnippet) ||
+      classic?.detailedMetadataSnippets?.map(item => label(item.snippetText)).filter(Boolean).join(" ") || "";
+    return { id, title, channel, channelId: browseId, duration, snippet: snippet.trim().slice(0, 240) };
   }
 
   function* feedItems(container) {

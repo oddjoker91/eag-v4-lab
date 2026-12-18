@@ -1,4 +1,4 @@
-import { chosenTopicSchema, matchTopic, searchCacheKey, topicCacheKey, validTopic, validVideos } from "./topic-engine.mjs";
+import { chosenTopicSchema, matchTopic, searchCacheKey, semanticCandidates, topicCacheKey, validTopic, validVideos } from "./topic-engine.mjs";
 import { providers, streamTopics } from "./providers.mjs";
 import { readSavedTopics, readSearchResults, readSettings, saveSearchResults } from "./settings.mjs";
 
@@ -17,7 +17,7 @@ chrome.runtime.onConnect.addListener(port => {
     };
     try {
       const { topic, account, candidates, refresh } = message ?? {};
-      if (!validTopic(topic)) throw new Error("Enter a topic of up to 60 characters.");
+      if (!validTopic(topic)) throw new Error("Enter a search of up to 160 characters.");
       if (typeof account !== "string" || !/^(?:UC[\w-]{22}|session-[a-f0-9]{64})$/.test(account)) {
         throw new Error("Couldn’t identify this YouTube account. Refresh YouTube and try again.");
       }
@@ -31,6 +31,8 @@ chrome.runtime.onConnect.addListener(port => {
       }
       if (!Array.isArray(candidates) || candidates.some(video => typeof video?.id !== "string" ||
           !/^[\w-]{11}$/.test(video.id) || typeof video.title !== "string" ||
+          (video.channel !== undefined && typeof video.channel !== "string") ||
+          (video.snippet !== undefined && typeof video.snippet !== "string") ||
           typeof video.duration !== "string" || !/^\d+(?::\d{2}){1,2}$/.test(video.duration))) {
         throw new Error("Couldn’t read the loaded videos. Refresh YouTube and try again.");
       }
@@ -67,7 +69,7 @@ chrome.runtime.onConnect.addListener(port => {
         if (event.type === "result") result = event.topics;
         else send(event);
       };
-      await matchTopic(topic, videos, generate, forward);
+      await matchTopic(topic, semanticCandidates(videos, candidates), generate, forward);
       if (result && !controller.signal.aborted) {
         const matches = (result[0]?.videoIds ?? []).map(id => candidates[id - 1]);
         const saved = await saveSearchResults(cacheKey, matches, refresh === true);
