@@ -134,3 +134,16 @@ html[dark] #subscriptions-only-feed {
   padding: 0;
   list-style: none;
 }
+
+#subscriptions-only-feed .subs-only-topic-stream { margin-top: 8px; }
+#subscriptions-only-feed .subs-only-topic-stream summary { cursor: pointer; }
+#subscriptions-only-feed .subs-only-topic-stream pre {
+  max-height: 144px;
+  max-width: 640px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  border: 1px solid var(--subscriptions-divider);
+  border-radius: 8px;
+}

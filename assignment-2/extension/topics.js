@@ -7,13 +7,18 @@ const SubscriptionTopics = (() => {
     const disclosure = makeElement("p", "Sends up to 24 recent video titles to your selected AI provider.");
     const status = makeElement("p");
     status.setAttribute("role", "status");
+    const stream = makeElement("details", "", "subs-only-topic-stream");
+    const streamLabel = makeElement("summary", "Model output");
+    const raw = makeElement("pre");
+    stream.append(streamLabel, raw);
+    stream.hidden = true;
     const tabs = makeElement("div", "", "subs-only-topic-tabs");
     tabs.setAttribute("role", "group");
     tabs.setAttribute("aria-label", "Subscription topics");
     const results = makeElement("section");
     results.hidden = true;
     const byId = new Map(videos.slice(0, 24).map((video, index) => [index + 1, video]));
-    controls.append(button, disclosure, status, tabs, results);
+    controls.append(button, disclosure, status, stream, tabs, results);
 
     function showTopics(topics) {
       tabs.replaceChildren();
@@ -39,7 +44,9 @@ const SubscriptionTopics = (() => {
       button.disabled = true;
       showTopics([]);
       status.textContent = "Finding topics…";
-      let preview = "";
+      raw.textContent = "";
+      stream.hidden = true;
+      stream.open = true;
       let completed = false;
       const port = chrome.runtime.connect({ name: "subscription-topics" });
       const cancel = () => port.disconnect();
@@ -50,21 +57,24 @@ const SubscriptionTopics = (() => {
           return;
         }
         if (event.type === "chunk") {
-          preview += event.text;
+          stream.hidden = false;
+          streamLabel.textContent = "Model output · streaming";
+          raw.append(document.createTextNode(event.text));
           const labels = [];
-          for (const match of preview.matchAll(labelPattern)) {
+          for (const match of raw.textContent.matchAll(labelPattern)) {
             try {
               const label = JSON.parse(match[1]).trim();
               if (label) labels.push(label);
             } catch {
-              // Ignore malformed preview strings. The full response is checked by the relay.
+              // Ignore malformed preview strings. The full response is checked before enabling topics.
             }
           }
           if (labels.length) status.textContent = "Draft topics: " + labels.slice(0, 3).join(" · ");
           return;
         }
         if (event.type === "retry") {
-          preview = "";
+          raw.textContent = "";
+          stream.hidden = true;
           status.textContent = "Checking a corrected reply…";
           return;
         }
@@ -74,6 +84,8 @@ const SubscriptionTopics = (() => {
         } else {
           status.textContent = event.message;
         }
+        stream.open = false;
+        streamLabel.textContent = event.type === "result" ? "Model output" : "Partial model output";
         completed = true;
         button.disabled = false;
         signal.removeEventListener("abort", cancel);
@@ -82,6 +94,8 @@ const SubscriptionTopics = (() => {
       port.onDisconnect.addListener(() => {
         signal.removeEventListener("abort", cancel);
         if (signal.aborted || completed) return;
+        stream.open = false;
+        streamLabel.textContent = "Partial model output";
         status.textContent = "The topic request ended. Try again.";
         button.disabled = false;
       });

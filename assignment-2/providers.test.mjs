@@ -49,3 +49,26 @@ for (const [provider, fixture] of Object.entries(fixtures)) {
     assert.deepEqual(result, chunks);
   });
 }
+
+test("finishes at the provider's completion event even if the connection stays open", async t => {
+  const encoder = new TextEncoder();
+  let cancelled = false;
+  t.mock.method(globalThis, "fetch", async () => new Response(new ReadableStream({
+    start(controller) {
+      for (const event of [
+        { type: "response.output_text.delta", delta: '{"topics":[]}' },
+        { type: "response.completed" },
+        { type: "response.output_text.delta", delta: "trailing data" },
+      ]) controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
+      // Deliberately leave the underlying connection open.
+    },
+    cancel() { cancelled = true; },
+  })));
+  const chunks = [];
+  for await (const text of streamTopics("openai", "test-key", "Group these titles", AbortSignal.timeout(100))) {
+    assert.notEqual(text, "trailing data");
+    chunks.push(text);
+  }
+  assert.deepEqual(chunks, ['{"topics":[]}']);
+  assert.equal(cancelled, true);
+});

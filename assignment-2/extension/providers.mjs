@@ -2,7 +2,7 @@ import { schema } from "./topic-engine.mjs";
 
 export const providers = {
   openai: { label: "OpenAI", model: "gpt-5.4-mini" },
-  gemini: { label: "Gemini", model: "gemini-3.6-flash" },
+  gemini: { label: "Gemini", model: "gemini-3.5-flash-lite" },
   claude: { label: "Claude", model: "claude-haiku-5-5" },
 };
 
@@ -14,7 +14,7 @@ function providerRequest(provider, key, prompt, model) {
         url: "https://api.openai.com/v1/responses",
         headers: { ...headers, Authorization: "Bearer " + key },
         body: {
-          model, input: prompt, stream: true, store: false,
+          model, input: prompt, stream: true, store: false, max_output_tokens: 768,
           text: { format: { type: "json_schema", name: "subscription_topics", strict: true, schema } },
         },
       };
@@ -25,7 +25,9 @@ function providerRequest(provider, key, prompt, model) {
         headers: { ...headers, "x-goog-api-key": key },
         body: {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema },
+          generationConfig: {
+            responseMimeType: "application/json", responseJsonSchema: schema, maxOutputTokens: 1024,
+          },
         },
       };
     case "claude":
@@ -53,7 +55,8 @@ async function* events(body) {
       if (line.trim() || !data.length) continue;
       const payload = data.join("\n");
       data = [];
-      if (payload !== "[DONE]") yield JSON.parse(payload);
+      if (payload === "[DONE]") return;
+      yield JSON.parse(payload);
     }
   }
   if (pending.startsWith("data:")) data.push(pending.slice(5).trimStart());
@@ -63,26 +66,57 @@ async function* events(body) {
 export async function* streamTopics(provider, key, prompt, signal, model = providers[provider].model) {
   const { url, headers, body } = providerRequest(provider, key, prompt, model);
   const label = providers[provider].label;
-  const response = await fetch(url, {
-    method: "POST", headers, body: JSON.stringify(body), signal, redirect: "error",
-  });
-  if (!response.ok || !response.body) {
-    const action = response.status === 401 || response.status === 403 ? "Check your API key and model access."
-      : response.status === 429 ? "Check your API quota or billing, then try again."
-      : "Check your account and try again.";
-    throw new Error(label + " returned HTTP " + response.status + ". " + action);
+  const deadline = new AbortController();
+  const requestSignal = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
+  let stage = "waiting for a connection";
+  let timer;
+  function watchForStall() {
+    clearTimeout(timer);
+    // Chrome can terminate an extension worker if response headers take over 30 seconds.
+    timer = setTimeout(() => deadline.abort(), 25_000);
   }
 
-  for await (const event of events(response.body)) {
-    if (event.error || event.type === "error" || event.type === "response.failed") {
-      throw new Error(label + " couldn’t finish the request. Try again.");
+  try {
+    watchForStall();
+    const response = await fetch(url, {
+      method: "POST", headers, body: JSON.stringify(body), signal: requestSignal, redirect: "error",
+    });
+    if (!response.ok || !response.body) {
+      const action = response.status === 401 || response.status === 403 ? "Check your API key and model access."
+        : response.status === 429 ? "Check your API quota or billing, then try again."
+        : "Check your account and try again.";
+      throw new Error(label + " returned HTTP " + response.status + ". " + action);
     }
-    if (provider === "openai" && event.type === "response.output_text.delta") yield event.delta;
-    if (provider === "claude" && event.delta?.type === "text_delta") yield event.delta.text;
-    if (provider === "gemini") {
-      for (const part of event.candidates?.[0]?.content?.parts ?? []) {
-        if (part.text && !part.thought) yield part.text;
+
+    stage = "waiting for the model to send its reply";
+    watchForStall();
+    for await (const event of events(response.body)) {
+      watchForStall();
+      if (event.error || event.type === "error" || event.type === "response.failed") {
+        throw new Error(label + " couldn’t finish the request. Try again.");
+      }
+      if (provider === "openai") {
+        if (event.type === "response.output_text.delta") yield event.delta;
+        if (event.type === "response.completed" || event.type === "response.incomplete") return;
+      }
+      if (provider === "claude") {
+        if (event.delta?.type === "text_delta") yield event.delta.text;
+        if (event.type === "message_stop") return;
+      }
+      if (provider === "gemini") {
+        const candidate = event.candidates?.[0];
+        for (const part of candidate?.content?.parts ?? []) {
+          if (part.text && !part.thought) yield part.text;
+        }
+        if (candidate?.finishReason) return;
       }
     }
+  } catch (error) {
+    if (deadline.signal.aborted) {
+      throw new Error(label + " timed out while " + stage + ". Try again or switch providers in the extension popup.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
