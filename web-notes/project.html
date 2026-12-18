@@ -24,7 +24,7 @@
       <div class="project-meta">
         <p id="count"></p>
         <button id="ai-summary" class="secondary ai-summary" type="button" disabled>
-          <span class="ai-sparkle" aria-hidden="true">✦</span> AI summary
+          <span class="ai-sparkle" aria-hidden="true">✦</span> <span id="ai-label">Enable AI</span>
         </button>
       </div>
       <div id="controls" hidden>
@@ -77,28 +77,19 @@
     <dialog id="summary-dialog" aria-labelledby="summary-title">
       <form id="summary-form">
         <h2 id="summary-title">AI summary</h2>
-        <div class="summary-options">
-          <div>
-            <label for="summary-source">Summarize</label>
-            <select id="summary-source">
-              <option value="both">Saved notes and screenshots</option>
-              <option value="notes">Saved notes</option>
-              <option value="images">Screenshots</option>
-            </select>
-          </div>
-          <div>
-            <label for="summary-provider">AI provider</label>
-            <select id="summary-provider">
-              <option value="local">Chrome on-device</option>
-              <option value="gemini">Gemini online</option>
-            </select>
-          </div>
+        <div class="summary-provider-row">
+          <p id="summary-provider"></p>
+          <a id="summary-settings" href="ai-settings.html?return=summary">Change provider</a>
         </div>
-        <div id="summary-key-field" hidden>
-          <label for="summary-api-key">Gemini API key</label>
-          <input id="summary-api-key" type="password" autocomplete="off" spellcheck="false">
+        <label for="summary-source">Summarize</label>
+        <div class="project-select">
+          <select id="summary-source">
+            <option value="both">Saved notes and screenshots</option>
+            <option value="notes">Saved notes</option>
+            <option value="images">Screenshots</option>
+          </select>
         </div>
-        <p id="summary-disclosure" hidden>Gemini online sends your selected notes or screenshots to Google using your API key.</p>
+        <p id="summary-disclosure" hidden>Gemini online sends your selected notes or screenshots to Google using your saved API key.</p>
         <p id="summary-status" role="status"></p>
         <div id="summary-result-field" hidden>
           <label for="summary-result">Summary</label>

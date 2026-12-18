@@ -25,6 +25,8 @@ The **Theme** slider has **Light** and **Dark** positions. Web Notes uses Chrome
 
 ## AI summaries
 
+Choose **Enable AI** to open AI settings. Pick Chrome on-device or enter a Gemini API key, then choose **Save and enable**. The Web Notes button becomes **AI summary**. Choose **Change provider** inside the summary dialog to edit the provider, replace or remove a saved key, or turn AI off.
+
 Choose **AI summary**, select saved notes, screenshots, or both, then click **Generate**. Review or edit the result and choose **Save summary** to keep it with the project and include it in downloads. Capture images and original notes stay as they were.
 
-Chrome on-device AI is the default and may need to download a model on supported devices. If it is unavailable, **Gemini online** uses your own Gemini API key and sends the selected material to Google. The extension keeps the key only while the summary dialog is open.
+Chrome on-device AI may need to download a model on supported devices. **Gemini online** sends the selected material to Google only when you generate a summary. Web Notes saves your key in this Chrome profile, separately from Assignment 2.

@@ -20,6 +20,7 @@ const name = document.querySelector("#project-name");
 const removeDialog = document.querySelector("#remove-dialog");
 const deleteDialog = document.querySelector("#delete-dialog");
 const summaryButton = document.querySelector("#ai-summary");
+const aiLabel = document.querySelector("#ai-label");
 const rendered = new Map();
 const pendingDrafts = new Set();
 const changes = new BroadcastChannel("capture-notes");
@@ -30,6 +31,7 @@ let downloading = false;
 let canCapture = false;
 let startingCapture = false;
 let syncSummary;
+let aiProvider;
 
 const imageIds = new WeakMap();
 const images = new IntersectionObserver(entries => {
@@ -97,18 +99,16 @@ async function init() {
         capture.disabled = !currentKey || !canCapture;
       }
     });
-    async function openProject(summary = false) {
+    async function openPage(path) {
       try {
-        const url = new URL(chrome.runtime.getURL("project.html"));
-        if (summary) url.searchParams.set("ai", "1");
-        await chrome.tabs.create({ url: url.href });
+        await chrome.tabs.create({ url: chrome.runtime.getURL(path) });
         window.close();
       } catch (error) {
         showError(error.message);
       }
     }
-    document.querySelector("#open-project").addEventListener("click", () => openProject());
-    summaryButton.addEventListener("click", () => openProject(true));
+    document.querySelector("#open-project").addEventListener("click", () => openPage("project.html"));
+    summaryButton.addEventListener("click", () => openPage(aiProvider ? "project.html?ai=1" : "ai-settings.html"));
     const header = document.querySelector("header");
     new ResizeObserver(() => {
       document.body.style.setProperty("--popup-header-height", `${header.offsetHeight + 8}px`);
@@ -200,7 +200,7 @@ async function mutate(operation) {
 
 async function refresh() {
   const version = ++refreshVersion;
-  const { key, projects, slides, total } = await getWorkspace(popup ? popupCaptureLimit : undefined);
+  const { key, projects, slides, total, aiProvider: provider } = await getWorkspace(popup ? popupCaptureLimit : undefined);
   if (version !== refreshVersion) return;
   const project = projects.find(project => project.key === key);
   if (key !== currentKey) {
@@ -232,8 +232,10 @@ async function refresh() {
       : canCapture ? "Capture a region" : "Open a web page to capture a region.";
   }
   download.disabled = downloading || !slides.length;
-  if (popup) summaryButton.disabled = !total && !project?.summary;
-  else syncSummary(project, total, slides.some(slide => slide.notes.trim()));
+  aiProvider = provider;
+  aiLabel.textContent = provider ? "AI summary" : "Enable AI";
+  summaryButton.disabled = false;
+  if (!popup) syncSummary(project, total, slides.some(slide => slide.notes.trim()), provider);
   message.textContent = !project
     ? "Create a named project or choose an existing one to start collecting captures."
     : popup

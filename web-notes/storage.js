@@ -75,21 +75,62 @@ function latestCaptures(index, key, limit) {
 export async function getWorkspace(limit) {
   const db = await database();
   const transaction = db.transaction(["settings", "projects", "slides"]);
-  const [key, projects] = await Promise.all([
-    resultOf(transaction.objectStore("settings").get("currentProject")),
-    resultOf(transaction.objectStore("projects").getAll())
+  const settings = transaction.objectStore("settings");
+  const [key, projects, ai] = await Promise.all([
+    resultOf(settings.get("currentProject")),
+    resultOf(transaction.objectStore("projects").getAll()),
+    resultOf(settings.get("ai"))
   ]);
-  if (key === undefined) return { key, projects, slides: [], total: 0 };
+  const aiProvider = ai?.provider ?? null;
+  if (key === undefined) return { key, projects, slides: [], total: 0, aiProvider };
   const captures = transaction.objectStore("slides").index("project");
   if (limit === undefined) {
     const slides = await resultOf(captures.getAll(key));
-    return { key, projects, slides, total: slides.length };
+    return { key, projects, slides, total: slides.length, aiProvider };
   }
   const [slides, total] = await Promise.all([
     latestCaptures(captures, key, limit),
     resultOf(captures.count(key))
   ]);
-  return { key, projects, slides, total };
+  return { key, projects, slides, total, aiProvider };
+}
+
+export async function readAISettings() {
+  const db = await database();
+  return await resultOf(db.transaction("settings").objectStore("settings").get("ai")) ?? {};
+}
+
+async function updateAISettings(update) {
+  await write(["settings"], async transaction => {
+    const store = transaction.objectStore("settings");
+    const settings = await resultOf(store.get("ai")) ?? {};
+    update(settings);
+    await resultOf(store.put(settings, "ai"));
+  });
+}
+
+export function enableAI(provider, replacementKey) {
+  return updateAISettings(settings => {
+    if (provider === "gemini") {
+      const key = replacementKey || settings.geminiKey;
+      if (!key || !/^[!-~]+$/.test(key)) throw new Error("Enter a valid Gemini API key.");
+      settings.geminiKey = key;
+    } else if (provider !== "local") {
+      throw new Error("Choose an AI provider.");
+    }
+    settings.provider = provider;
+  });
+}
+
+export function removeGeminiKey() {
+  return updateAISettings(settings => {
+    delete settings.geminiKey;
+    if (settings.provider === "gemini") delete settings.provider;
+  });
+}
+
+export function disableAI() {
+  return updateAISettings(settings => { delete settings.provider; });
 }
 
 export async function createProject(title) {

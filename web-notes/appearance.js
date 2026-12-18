@@ -27,7 +27,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const picker = document.querySelector("#appearance");
     apply();
-    picker.addEventListener("change", event => {
+    picker?.addEventListener("change", event => {
       selected = event.target.value;
       apply();
       try {

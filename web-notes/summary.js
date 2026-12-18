@@ -1,4 +1,4 @@
-import { getImage, getWorkspace } from "./storage.js";
+import { getImage, getWorkspace, readAISettings } from "./storage.js";
 
 const instructions = [
   "Summarize research materials into concise, practical notes.",
@@ -10,14 +10,19 @@ const instructions = [
 const geminiOrigin = "https://generativelanguage.googleapis.com";
 const textLimit = 3200;
 
-export async function openSummaryModel({ provider, key, images, signal, progress }) {
+export async function openSummaryModel({ provider, images, signal, progress }) {
   if (provider === "gemini") {
-    if (!key) throw new Error("Enter a Gemini API key.");
     if (!await chrome.permissions.request({ origins: [`${geminiOrigin}/*`] })) {
       throw new Error("Allow access to Gemini to use the online option.");
     }
-    return { prompt: (text, image) => promptGemini(key, text, image, signal) };
+    signal.throwIfAborted();
+    const settings = await readAISettings();
+    if (settings.provider !== "gemini" || !settings.geminiKey) {
+      throw new Error("Gemini settings changed. Choose a provider in AI settings.");
+    }
+    return { prompt: (text, image) => promptGemini(settings.geminiKey, text, image, signal) };
   }
+  if (provider !== "local") throw new Error("Enable AI in settings first.");
 
   const model = globalThis.LanguageModel;
   if (!model) throw new Error("Chrome’s on-device AI is unavailable here. You can select Gemini online instead.");

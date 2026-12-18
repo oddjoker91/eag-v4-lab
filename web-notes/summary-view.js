@@ -4,9 +4,7 @@ import { saveProjectSummary } from "./storage.js";
 export function setupSummary(button, onSave) {
   const dialog = document.querySelector("#summary-dialog");
   const form = document.querySelector("#summary-form");
-  const provider = document.querySelector("#summary-provider");
-  const keyField = document.querySelector("#summary-key-field");
-  const apiKey = document.querySelector("#summary-api-key");
+  const providerLabel = document.querySelector("#summary-provider");
   const disclosure = document.querySelector("#summary-disclosure");
   const source = document.querySelector("#summary-source");
   const status = document.querySelector("#summary-status");
@@ -20,12 +18,13 @@ export function setupSummary(button, onSave) {
   let saving = false;
   let captureCount = 0;
   let hasSavedNotes = false;
+  let provider;
   let opened = false;
   const autoOpen = new URLSearchParams(location.search).get("ai") === "1";
 
   function updateControls() {
     const inactive = Boolean(controller) || saving;
-    provider.disabled = source.disabled = apiKey.disabled = inactive;
+    source.disabled = inactive;
     generate.disabled = inactive || !captureCount;
     result.readOnly = inactive;
     save.disabled = inactive || !result.value.trim() || result.value.trim() === project?.summary;
@@ -35,7 +34,6 @@ export function setupSummary(button, onSave) {
   function close() {
     controller?.abort();
     controller = null;
-    apiKey.value = "";
     dialog.close();
   }
 
@@ -43,12 +41,16 @@ export function setupSummary(button, onSave) {
     opened = true;
     result.value = project?.summary ?? "";
     resultField.hidden = !result.value;
-    status.textContent = "";
+    status.textContent = captureCount ? "" : "Add a capture to generate a summary.";
     updateControls();
     dialog.showModal();
   }
 
-  button.addEventListener("click", open);
+  button.addEventListener("click", () => {
+    if (provider) open();
+    else location.assign("ai-settings.html");
+  });
+  window.addEventListener("pagehide", () => controller?.abort());
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
     close();
@@ -57,17 +59,11 @@ export function setupSummary(button, onSave) {
     if (controller) controller.abort();
     else close();
   });
-  provider.addEventListener("change", () => {
-    const online = provider.value === "gemini";
-    keyField.hidden = disclosure.hidden = !online;
-    apiKey.required = online;
-    status.textContent = "";
-  });
   result.addEventListener("input", updateControls);
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (controller || saving || !project) return;
+    if (controller || saving || !project || !provider || !captureCount) return;
     if (source.value === "notes" && !hasSavedNotes) {
       status.textContent = "Save at least one note before summarizing saved notes.";
       return;
@@ -85,8 +81,7 @@ export function setupSummary(button, onSave) {
     let model;
     try {
       model = await openSummaryModel({
-        provider: provider.value,
-        key: apiKey.value.trim(),
+        provider,
         images: selectedSource !== "notes",
         signal,
         progress
@@ -129,8 +124,11 @@ export function setupSummary(button, onSave) {
     }
   });
 
-  return (next, count, savedNotes) => {
-    if (project?.key !== next?.key && dialog.open) close();
+  return (next, count, savedNotes, nextProvider) => {
+    if (dialog.open) {
+      if (project?.key !== next?.key || !nextProvider) close();
+      else if (provider !== nextProvider) controller?.abort();
+    }
     if (dialog.open && result.value === (project?.summary ?? "")) {
       result.value = next?.summary ?? "";
       resultField.hidden = !result.value;
@@ -138,8 +136,10 @@ export function setupSummary(button, onSave) {
     project = next;
     captureCount = count;
     hasSavedNotes = savedNotes;
-    button.disabled = !captureCount && !project?.summary;
-    if (autoOpen && !opened && !button.disabled) open();
+    provider = nextProvider;
+    providerLabel.textContent = provider === "gemini" ? "Gemini online" : "Chrome on-device";
+    disclosure.hidden = provider !== "gemini";
+    if (autoOpen && !opened && provider) open();
     if (dialog.open) updateControls();
   };
 }

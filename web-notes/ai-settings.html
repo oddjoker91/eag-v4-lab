@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Notes · AI settings</title>
+  <link rel="icon" href="icons/web-notes-32.png">
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="view.css">
+  <script type="module" src="ai-settings.js"></script>
+</head>
+<body class="project">
+  <main>
+    <header>
+      <div class="brand"><img src="icons/web-notes-48.png" width="32" height="32" alt=""> Web Notes</div>
+      <h1>AI settings</h1>
+    </header>
+    <form id="ai-settings" class="settings-card">
+      <label for="provider">Provider</label>
+      <div class="project-select">
+        <select id="provider" aria-describedby="provider-description" disabled>
+          <option value="local">Chrome on-device</option>
+          <option value="gemini">Gemini online</option>
+        </select>
+      </div>
+      <p id="provider-description"></p>
+      <div id="key-field" hidden>
+        <label for="api-key">Gemini API key</label>
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false">
+        <button id="remove-key" class="secondary" type="button" hidden>Remove saved key</button>
+      </div>
+      <p id="settings-status" role="status"></p>
+      <div class="actions">
+        <button id="save-provider" type="submit" disabled>Save and enable</button>
+        <button id="disable-ai" class="secondary" type="button" hidden>Turn off AI</button>
+        <a class="back-to-project" href="project.html">Back to project</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
