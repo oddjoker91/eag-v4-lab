@@ -138,12 +138,30 @@ export async function appendCapture(key, image, referenceUrl, dimensions) {
   });
 }
 
-export async function saveNotes(id, notes) {
+async function updateCapture(id, update) {
   await write(["slides"], async transaction => {
     const slides = transaction.objectStore("slides");
     const slide = await resultOf(slides.get(id));
     if (!slide) throw new Error("Capture is unavailable.");
-    await resultOf(slides.put({ ...slide, notes }));
+    update(slide);
+    await resultOf(slides.put(slide));
+  });
+}
+
+export function saveDraft(id, notes) {
+  return updateCapture(id, slide => {
+    if (notes === slide.notes) delete slide.draft;
+    else slide.draft = notes;
+  });
+}
+
+export function saveNotes(id, notes) {
+  return updateCapture(id, slide => {
+    if (notes !== (slide.draft ?? slide.notes)) {
+      throw new Error("The draft changed in another view. Review it before saving.");
+    }
+    slide.notes = notes;
+    delete slide.draft;
   });
 }
 

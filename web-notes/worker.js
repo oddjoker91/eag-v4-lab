@@ -1,12 +1,14 @@
-import { appendCapture, saveNotes } from "./storage.js";
+import { appendCapture, saveDraft, saveNotes } from "./storage.js";
 
 const changes = new BroadcastChannel("capture-notes");
+const noteActions = new Map([["save-draft", saveDraft], ["save-notes", saveNotes]]);
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  const noteAction = noteActions.get(message.type);
   const operation = message.type === "capture-region" && sender.tab && sender.frameId === 0
     ? capture(message, sender.tab)
-    : message.type === "save-notes" && sender.url?.startsWith(chrome.runtime.getURL(""))
-      ? updateNotes(message) : null;
+    : noteAction && sender.url?.startsWith(chrome.runtime.getURL(""))
+      ? updateNotes(noteAction, message) : null;
   if (!operation) return false;
 
   operation.then(
@@ -16,8 +18,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-async function updateNotes({ id, notes }) {
-  await saveNotes(id, notes);
+async function updateNotes(action, { id, notes }) {
+  await action(id, notes);
   changes.postMessage("changed");
 }
 

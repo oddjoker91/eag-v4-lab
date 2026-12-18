@@ -12,6 +12,9 @@ function dataUrl(blob) {
 export async function downloadNotes(key) {
   const { project, captures } = await getProjectExport(key);
   if (!project || !captures.length) throw new Error("There are no captures to download.");
+  if (captures.some(capture => capture.draft !== undefined)) {
+    throw new Error("Save your draft notes before downloading.");
+  }
 
   const page = document.implementation.createHTMLDocument(project.title);
   const charset = page.createElement("meta");

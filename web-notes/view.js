@@ -15,7 +15,7 @@ const newDialog = document.querySelector("#new-dialog");
 const name = document.querySelector("#project-name");
 const removeDialog = document.querySelector("#remove-dialog");
 const rendered = new Map();
-const pendingSaves = new Set();
+const pendingDrafts = new Set();
 const changes = new BroadcastChannel("capture-notes");
 let currentKey;
 let refreshVersion = 0;
@@ -138,9 +138,9 @@ async function init() {
     downloading = true;
     download.disabled = true;
     try {
-      await Promise.all([...pendingSaves]);
+      await Promise.all([...pendingDrafts]);
       if (key === currentKey && [...rendered.values()].some(card => card.unsaved())) {
-        throw new Error("Retry saving the note before downloading.");
+        throw new Error("Save your draft notes before downloading.");
       }
       await downloadNotes(key);
     } catch (error) {
@@ -248,56 +248,104 @@ function addSlide(slide, sourceUrl) {
   const notes = document.createElement("textarea");
   notes.id = label.htmlFor;
   notes.placeholder = "Write a note…";
-  notes.value = slide.notes;
+  notes.value = slide.draft ?? slide.notes;
 
   const status = document.createElement("p");
   status.className = "note-status";
   status.setAttribute("role", "status");
-  const retry = document.createElement("button");
-  retry.type = "button";
-  retry.className = "secondary";
-  retry.textContent = "Retry saving note";
-  retry.hidden = true;
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "secondary save-note";
+  save.textContent = "Save note";
+  const actions = document.createElement("div");
+  actions.className = "note-actions";
+  actions.append(status, save);
 
+  let saved = slide.notes;
+  let hasSaved = Boolean(saved);
   let revision = 0;
-  let pending = false;
-  function persist() {
-    const current = ++revision;
-    pending = true;
-    status.textContent = "Saving…";
-    retry.hidden = true;
+  let draftPending = false;
+  let draftFailed = false;
+  let draftRequest;
+  let saving = false;
+  let saveError = "";
 
-    const saved = chrome.runtime.sendMessage({ type: "save-notes", id: slide.id, notes: notes.value })
-      .then(result => {
-        if (!result?.ok) throw new Error(result?.error);
-        if (current === revision) {
-          pending = false;
-          status.textContent = "Saved";
-          refreshView();
-        }
-      })
-      .catch(() => {
-        if (current === revision) {
-          pending = false;
-          status.textContent = "Could not save";
-          retry.hidden = false;
-        }
-      })
-      .finally(() => pendingSaves.delete(saved));
-    pendingSaves.add(saved);
+  function showNoteStatus() {
+    const changed = notes.value !== saved;
+    save.disabled = saving || (!changed && !draftFailed);
+    let text = saveError;
+    if (saving) text = "Saving…";
+    else if (!text && draftFailed) text = "Could not keep draft";
+    else if (!text && changed) text = "Unsaved changes";
+    else if (!text && hasSaved) text = "Saved";
+    if (status.textContent !== text) status.textContent = text;
   }
 
-  notes.addEventListener("input", persist);
-  retry.addEventListener("click", persist);
+  async function sendNoteChange(type, value) {
+    const result = await chrome.runtime.sendMessage({ type, id: slide.id, notes: value });
+    if (!result?.ok) throw new Error(result?.error || "Could not save note.");
+  }
+
+  function keepDraft() {
+    const current = ++revision;
+    draftPending = true;
+    draftFailed = false;
+    saveError = "";
+    showNoteStatus();
+    const request = sendNoteChange("save-draft", notes.value)
+      .catch(() => { if (current === revision) draftFailed = true; })
+      .finally(() => {
+        pendingDrafts.delete(request);
+        if (current !== revision) return;
+        draftPending = false;
+        showNoteStatus();
+        if (!draftFailed) refreshView();
+      });
+    draftRequest = request;
+    pendingDrafts.add(request);
+    return request;
+  }
+
+  notes.addEventListener("input", keepDraft);
+  save.addEventListener("click", async () => {
+    const value = notes.value;
+    saving = true;
+    notes.readOnly = true;
+    saveError = "";
+    showNoteStatus();
+    try {
+      await draftRequest;
+      if (draftFailed) await keepDraft();
+      if (draftFailed) throw new Error("Could not keep draft. Try saving again.");
+      await sendNoteChange("save-notes", value);
+      saved = value;
+      hasSaved = true;
+    } catch (error) {
+      saveError = error.message;
+    } finally {
+      notes.readOnly = false;
+      saving = false;
+      showNoteStatus();
+      refreshView();
+    }
+  });
   const card = {
-    unsaved: () => pending || !retry.hidden,
+    unsaved: () => saving || draftPending || draftFailed || notes.value !== saved,
     update(slide, number) {
       heading.textContent = `Capture ${number}`;
       remove.setAttribute("aria-label", `Remove capture ${number}`);
       remove.title = `Remove capture ${number}`;
       if (image.alt !== "Capture image unavailable") image.alt = `Captured region ${number}`;
       notes.setAttribute("aria-label", `Notes for capture ${number}`);
-      if (!card.unsaved() && notes.value !== slide.notes) notes.value = slide.notes;
+      if (!saving) {
+        saved = slide.notes;
+        hasSaved ||= Boolean(saved);
+      }
+      if (!saving && !draftPending && !draftFailed) {
+        const value = slide.draft ?? saved;
+        if (notes.value !== value) notes.value = value;
+      }
+      showNoteStatus();
     },
     remove() {
       images.unobserve(image);
@@ -305,7 +353,7 @@ function addSlide(slide, sourceUrl) {
     }
   };
   rendered.set(slide.id, card);
-  item.append(cardHeader, image, reference, label, notes, status, retry);
+  item.append(cardHeader, image, reference, label, notes, actions);
   list.append(item);
   return card;
 }
