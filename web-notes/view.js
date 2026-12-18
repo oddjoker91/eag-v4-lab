@@ -3,6 +3,7 @@ import { selectRegion } from "./selection.js";
 import { createProject, deleteProject, getImage, getWorkspace, removeCapture, selectProject } from "./storage.js";
 
 const popup = document.body.classList.contains("popup");
+const popupCaptureLimit = 5;
 const title = document.querySelector("#title");
 const count = document.querySelector("#count");
 const message = document.querySelector("#message");
@@ -187,7 +188,7 @@ async function mutate(operation) {
 
 async function refresh() {
   const version = ++refreshVersion;
-  const { key, projects, slides } = await getWorkspace();
+  const { key, projects, slides, total } = await getWorkspace(popup ? popupCaptureLimit : undefined);
   if (version !== refreshVersion) return;
   const project = projects.find(project => project.key === key);
   if (key !== currentKey) {
@@ -198,7 +199,9 @@ async function refresh() {
   }
   title.textContent = project?.title ?? "Choose a project";
   title.title = project?.title ?? "";
-  count.textContent = project ? `${slides.length} ${slides.length === 1 ? "capture" : "captures"}` : "";
+  if (!project) count.textContent = "";
+  else if (total > slides.length) count.textContent = `Latest ${slides.length} of ${total} captures`;
+  else count.textContent = `${total} ${total === 1 ? "capture" : "captures"}`;
   const available = new Set(projects.map(project => project.key));
   if (picker.options.length !== projects.length + 1
       || [...picker.options].some(option => option.value && !available.has(option.value))) {
@@ -231,9 +234,13 @@ async function refresh() {
     card.remove();
     rendered.delete(id);
   }
+  let next = list.firstElementChild;
+  const offset = total - slides.length;
   for (const [index, slide] of slides.entries()) {
     const card = rendered.get(slide.id) ?? addSlide(slide, project?.url);
-    card.update(slide, index + 1);
+    card.update(slide, offset + index + 1);
+    if (card.element !== next) list.insertBefore(card.element, next);
+    next = card.element.nextElementSibling;
   }
 }
 
@@ -363,6 +370,7 @@ function addSlide(slide, sourceUrl) {
     }
   });
   const card = {
+    element: item,
     unsaved: () => saving || draftPending || draftFailed || notes.value !== saved,
     update(slide, number) {
       heading.textContent = `Capture ${number}`;
@@ -387,7 +395,6 @@ function addSlide(slide, sourceUrl) {
   };
   rendered.set(slide.id, card);
   item.append(cardHeader, image, reference, label, notes, actions);
-  list.append(item);
   return card;
 }
 

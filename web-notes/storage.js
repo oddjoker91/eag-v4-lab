@@ -58,17 +58,38 @@ async function write(stores, operation) {
   await done;
 }
 
-export async function getWorkspace() {
+function latestCaptures(index, key, limit) {
+  return new Promise((resolve, reject) => {
+    const recent = [];
+    const request = index.openCursor(key, "prev");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (cursor) recent.push(cursor.value);
+      if (!cursor || recent.length === limit) resolve(recent.reverse());
+      else cursor.continue();
+    };
+  });
+}
+
+export async function getWorkspace(limit) {
   const db = await database();
   const transaction = db.transaction(["settings", "projects", "slides"]);
   const [key, projects] = await Promise.all([
     resultOf(transaction.objectStore("settings").get("currentProject")),
     resultOf(transaction.objectStore("projects").getAll())
   ]);
-  const slides = key === undefined
-    ? []
-    : await resultOf(transaction.objectStore("slides").index("project").getAll(key));
-  return { key, projects, slides };
+  if (key === undefined) return { key, projects, slides: [], total: 0 };
+  const captures = transaction.objectStore("slides").index("project");
+  if (limit === undefined) {
+    const slides = await resultOf(captures.getAll(key));
+    return { key, projects, slides, total: slides.length };
+  }
+  const [slides, total] = await Promise.all([
+    latestCaptures(captures, key, limit),
+    resultOf(captures.count(key))
+  ]);
+  return { key, projects, slides, total };
 }
 
 export async function createProject(title) {
