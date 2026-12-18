@@ -21,7 +21,12 @@
         </fieldset>
       </div>
       <h1 id="title">Loading project…</h1>
-      <p id="count"></p>
+      <div class="project-meta">
+        <p id="count"></p>
+        <button id="ai-summary" class="secondary ai-summary" type="button" disabled>
+          <span class="ai-sparkle" aria-hidden="true">✦</span> AI summary
+        </button>
+      </div>
       <div id="controls" hidden>
         <div class="project-picker">
           <div class="project-select">
@@ -66,6 +71,43 @@
         <div class="actions">
           <button class="secondary" type="button" data-cancel autofocus>Cancel</button>
           <button class="danger" value="delete">Delete project</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="summary-dialog" aria-labelledby="summary-title">
+      <form id="summary-form">
+        <h2 id="summary-title">AI summary</h2>
+        <div class="summary-options">
+          <div>
+            <label for="summary-source">Summarize</label>
+            <select id="summary-source">
+              <option value="both">Saved notes and screenshots</option>
+              <option value="notes">Saved notes</option>
+              <option value="images">Screenshots</option>
+            </select>
+          </div>
+          <div>
+            <label for="summary-provider">AI provider</label>
+            <select id="summary-provider">
+              <option value="local">Chrome on-device</option>
+              <option value="gemini">Gemini online</option>
+            </select>
+          </div>
+        </div>
+        <div id="summary-key-field" hidden>
+          <label for="summary-api-key">Gemini API key</label>
+          <input id="summary-api-key" type="password" autocomplete="off" spellcheck="false">
+        </div>
+        <p id="summary-disclosure" hidden>Gemini online sends your selected notes or screenshots to Google using your API key.</p>
+        <p id="summary-status" role="status"></p>
+        <div id="summary-result-field" hidden>
+          <label for="summary-result">Summary</label>
+          <textarea id="summary-result" rows="6"></textarea>
+        </div>
+        <div class="actions">
+          <button id="summary-generate" type="submit">Generate</button>
+          <button id="summary-save" class="secondary" type="button" disabled>Save summary</button>
+          <button id="summary-cancel" class="secondary" type="button">Close</button>
         </div>
       </form>
     </dialog>

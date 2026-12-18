@@ -46,6 +46,16 @@ export async function downloadNotes(key) {
   heading.textContent = project.title;
   main.append(heading);
   page.body.append(main);
+  if (project.summary) {
+    const card = page.createElement("article");
+    const title = page.createElement("h2");
+    title.textContent = "AI summary";
+    const summary = page.createElement("p");
+    summary.className = "notes";
+    summary.textContent = project.summary;
+    card.append(title, summary);
+    main.append(card);
+  }
 
   for (const [index, capture] of captures.entries()) {
     const card = page.createElement("article");

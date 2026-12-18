@@ -183,6 +183,9 @@ textarea::placeholder { color: var(--ink-muted); opacity: 1; }
 .brand { display: flex; align-items: center; gap: 7px; }
 .brand img { margin: 0; flex: none; border-radius: 0; }
 #count, #error { color: var(--ink-muted); margin: 0; }
+.project-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ai-summary { font-size: .8rem; min-height: 32px; padding: 5px 9px; }
+.ai-sparkle { margin-inline-end: 2px; }
 #error { background: var(--error-background); color: var(--error-ink); padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; }
 .project-picker { display: flex; gap: 8px; margin-top: 12px; }
 .project-select { position: relative; flex: 1; min-width: 0; }
@@ -248,6 +251,12 @@ dialog {
 }
 dialog::backdrop { background: var(--backdrop); }
 dialog input { width: 100%; margin-top: 5px; }
+#summary-dialog { width: min(92vw, 520px); }
+.summary-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.summary-options select { width: 100%; }
+#summary-key-field, #summary-result-field { margin-top: 12px; }
+#summary-status, #summary-disclosure { color: var(--ink-muted); font-size: .85rem; margin: 10px 0 0; }
+#summary-status:empty { display: none; }
 button.danger { color: #fff; background: var(--danger); }
 button.danger:hover { background: var(--danger-hover); }
 button:disabled, button.secondary:disabled, select:disabled {

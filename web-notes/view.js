@@ -1,6 +1,7 @@
 import { downloadNotes } from "./export.js";
 import { selectRegion } from "./selection.js";
 import { createProject, deleteProject, getImage, getWorkspace, removeCapture, selectProject } from "./storage.js";
+import { setupSummary } from "./summary-view.js";
 
 const popup = document.body.classList.contains("popup");
 const popupCaptureLimit = 5;
@@ -18,6 +19,7 @@ const newDialog = document.querySelector("#new-dialog");
 const name = document.querySelector("#project-name");
 const removeDialog = document.querySelector("#remove-dialog");
 const deleteDialog = document.querySelector("#delete-dialog");
+const summaryButton = document.querySelector("#ai-summary");
 const rendered = new Map();
 const pendingDrafts = new Set();
 const changes = new BroadcastChannel("capture-notes");
@@ -27,6 +29,7 @@ let removeId;
 let downloading = false;
 let canCapture = false;
 let startingCapture = false;
+let syncSummary;
 
 const imageIds = new WeakMap();
 const images = new IntersectionObserver(entries => {
@@ -68,6 +71,12 @@ async function init() {
   canCapture = /^https?:\/\//.test(tab?.url ?? "");
   changes.onmessage = refreshView;
   window.addEventListener("focus", refreshView);
+  if (!popup) {
+    syncSummary = setupSummary(summaryButton, () => {
+      changes.postMessage("changed");
+      refreshView();
+    });
+  }
 
   if (popup) {
     capture.addEventListener("click", async () => {
@@ -88,15 +97,18 @@ async function init() {
         capture.disabled = !currentKey || !canCapture;
       }
     });
-    document.querySelector("#open-project").addEventListener("click", async () => {
+    async function openProject(summary = false) {
       try {
-        const url = chrome.runtime.getURL("project.html");
-        await chrome.tabs.create({ url });
+        const url = new URL(chrome.runtime.getURL("project.html"));
+        if (summary) url.searchParams.set("ai", "1");
+        await chrome.tabs.create({ url: url.href });
         window.close();
       } catch (error) {
         showError(error.message);
       }
-    });
+    }
+    document.querySelector("#open-project").addEventListener("click", () => openProject());
+    summaryButton.addEventListener("click", () => openProject(true));
     const header = document.querySelector("header");
     new ResizeObserver(() => {
       document.body.style.setProperty("--popup-header-height", `${header.offsetHeight + 8}px`);
@@ -220,6 +232,8 @@ async function refresh() {
       : canCapture ? "Capture a region" : "Open a web page to capture a region.";
   }
   download.disabled = downloading || !slides.length;
+  if (popup) summaryButton.disabled = !total && !project?.summary;
+  else syncSummary(project, total, slides.some(slide => slide.notes.trim()));
   message.textContent = !project
     ? "Create a named project or choose an existing one to start collecting captures."
     : popup

@@ -172,6 +172,15 @@ export function saveNotes(id, notes) {
   });
 }
 
+export async function saveProjectSummary(key, summary) {
+  await write(["projects"], async transaction => {
+    const projects = transaction.objectStore("projects");
+    const project = await resultOf(projects.get(key));
+    if (!project) throw new Error("Project is unavailable.");
+    await resultOf(projects.put({ ...project, summary }));
+  });
+}
+
 export async function removeCapture(id) {
   await write(["slides", "images"], async transaction => {
     await Promise.all([

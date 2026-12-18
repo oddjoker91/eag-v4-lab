@@ -22,3 +22,9 @@ If you already have Web Notes installed, extract the updated files into the orig
 Projects from earlier versions appear in the project picker. Projects stay in the current Chrome profile. Chrome restricts capture on pages such as the Chrome Web Store and browser settings.
 
 The **Theme** slider has **Light** and **Dark** positions. Web Notes uses Chrome’s current theme the first time, then remembers your choice in both the popup and project view.
+
+## AI summaries
+
+Choose **AI summary**, select saved notes, screenshots, or both, then click **Generate**. Review or edit the result and choose **Save summary** to keep it with the project and include it in downloads. Capture images and original notes stay as they were.
+
+Chrome on-device AI is the default and may need to download a model on supported devices. If it is unavailable, **Gemini online** uses your own Gemini API key and sends the selected material to Google. The extension keeps the key only while the summary dialog is open.
