@@ -21,4 +21,4 @@ If you already have Web Notes installed, extract the updated files into the orig
 
 Projects from earlier versions appear in the project picker. Projects stay in the current Chrome profile. Chrome restricts capture on pages such as the Chrome Web Store and browser settings.
 
-The **Theme** menu defaults to **System**, which follows the light or dark preference Chrome reports. Select **Light** or **Dark** to override it in both the popup and project view.
+The **Theme** slider defaults to **Auto**, which follows the light or dark preference Chrome reports. Select **Light** or **Dark** to override it in both the popup and project view.

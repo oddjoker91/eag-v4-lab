@@ -11,8 +11,8 @@
     document.documentElement.dataset.appearance = selected === "system"
       ? (browserTheme.matches ? "dark" : "light")
       : selected;
-    const picker = document.querySelector("#appearance");
-    if (picker) picker.value = selected;
+    const option = document.querySelector(`#appearance input[value="${selected}"]`);
+    if (option) option.checked = true;
   }
 
   function restore() {
@@ -36,8 +36,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     const picker = document.querySelector("#appearance");
     apply();
-    picker.addEventListener("change", () => {
-      selected = preference(picker.value);
+    picker.addEventListener("change", event => {
+      selected = preference(event.target.value);
       apply();
       try {
         localStorage.setItem(key, selected);

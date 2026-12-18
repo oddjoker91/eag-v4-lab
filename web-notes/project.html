@@ -14,14 +14,12 @@
     <header>
       <div class="header-top">
         <div class="brand"><img src="icons/web-notes-48.png" width="32" height="32" alt=""> Web Notes</div>
-        <div class="appearance">
-          <label for="appearance">Theme</label>
-          <select id="appearance">
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </div>
+        <fieldset id="appearance" class="appearance">
+          <legend>Theme</legend>
+          <label><input type="radio" name="appearance" value="system" checked>Auto</label>
+          <label><input type="radio" name="appearance" value="light">Light</label>
+          <label><input type="radio" name="appearance" value="dark">Dark</label>
+        </fieldset>
       </div>
       <h1 id="title">Loading project…</h1>
       <p id="count"></p>
