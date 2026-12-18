@@ -1,25 +1,19 @@
 (() => {
   const key = "web-notes-appearance";
-  const browserTheme = matchMedia("(prefers-color-scheme: dark)");
-
-  function preference(value) {
-    return value === "light" || value === "dark" ? value : "system";
-  }
-
-  let selected = "system";
+  let selected = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   function apply() {
-    document.documentElement.dataset.appearance = selected === "system"
-      ? (browserTheme.matches ? "dark" : "light")
-      : selected;
+    document.documentElement.dataset.appearance = selected;
     const option = document.querySelector(`#appearance input[value="${selected}"]`);
     if (option) option.checked = true;
   }
 
   function restore() {
     try {
-      selected = preference(localStorage.getItem(key));
+      const saved = localStorage.getItem(key);
+      if (saved === "light" || saved === "dark") selected = saved;
+      else localStorage.setItem(key, selected);
     } catch {
-      // The browser preference also works when this profile blocks local storage.
+      // Keep this view usable when the profile blocks local storage.
     }
     apply();
   }
@@ -27,17 +21,14 @@
   restore();
   window.addEventListener("focus", restore);
   window.addEventListener("pageshow", restore);
-  browserTheme.addEventListener("change", apply);
   window.addEventListener("storage", event => {
-    if (event.key !== key) return;
-    selected = preference(event.newValue);
-    apply();
+    if (event.key === key) restore();
   });
   document.addEventListener("DOMContentLoaded", () => {
     const picker = document.querySelector("#appearance");
     apply();
     picker.addEventListener("change", event => {
-      selected = preference(event.target.value);
+      selected = event.target.value;
       apply();
       try {
         localStorage.setItem(key, selected);
