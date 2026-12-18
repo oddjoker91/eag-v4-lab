@@ -1,4 +1,4 @@
-export function selectRegion(expectedKey) {
+export function selectRegion(expectedUrl, projectKey) {
   if (globalThis.pageCaptureNotesSelecting) {
     throw new Error("A capture is already in progress. Press Esc to cancel the selection.");
   }
@@ -102,7 +102,7 @@ export function selectRegion(expectedKey) {
       if (innerWidth !== viewport.width || innerHeight !== viewport.height) {
         throw new Error("The window resized. Start a new selection.");
       }
-      const result = await chrome.runtime.sendMessage({ type: "capture-region", expectedKey, viewport, region });
+      const result = await chrome.runtime.sendMessage({ type: "capture-region", expectedUrl, projectKey, viewport, region });
       if (!result?.ok) throw new Error(result?.error || "The capture could not be saved.");
       if (!listeners.signal.aborted) notify("Capture saved. Reopen the extension to add notes.");
     } catch (error) {

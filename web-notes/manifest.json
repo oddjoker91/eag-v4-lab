@@ -1,9 +1,31 @@
 {
   "manifest_version": 3,
   "name": "Web Notes",
-  "version": "1.0.1",
-  "description": "Capture a region of a web page and write notes underneath it.",
-  "permissions": ["activeTab", "scripting", "unlimitedStorage"],
-  "background": { "service_worker": "worker.js", "type": "module" },
-  "action": { "default_popup": "popup.html", "default_title": "Web Notes" }
+  "version": "1.1.0",
+  "description": "Capture regions from different web pages, organize them in projects, and write notes.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "unlimitedStorage"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Web Notes",
+    "default_icon": {
+      "16": "icons/web-notes-16.png",
+      "32": "icons/web-notes-32.png",
+      "48": "icons/web-notes-48.png",
+      "128": "icons/web-notes-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/web-notes-16.png",
+    "32": "icons/web-notes-32.png",
+    "48": "icons/web-notes-48.png",
+    "128": "icons/web-notes-128.png"
+  }
 }

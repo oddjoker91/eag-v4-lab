@@ -4,22 +4,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Web Notes</title>
+  <link rel="icon" href="icons/web-notes-32.png">
   <link rel="stylesheet" href="view.css">
   <script type="module" src="view.js"></script>
 </head>
 <body class="popup">
   <main>
     <header>
-      <div class="brand">Web Notes</div>
+      <div class="brand"><img src="icons/web-notes-32.png" width="24" height="24" alt=""> Web Notes</div>
       <h1 id="title">Loading project…</h1>
-      <p id="site"></p>
-      <div id="actions" class="actions" hidden>
-        <button id="capture" type="button">Start capture</button>
-        <button id="open-project" class="secondary" type="button">Open project</button>
+      <p id="count"></p>
+      <div id="controls" hidden>
+        <div class="project-picker">
+          <select id="projects" aria-label="Current project"></select>
+          <button id="new-project" class="secondary" type="button">New project</button>
+        </div>
+        <div class="actions">
+          <button id="capture" type="button">Start capture</button>
+          <button id="open-project" class="secondary" type="button">Open project</button>
+          <button id="download" class="secondary" type="button">Download notes</button>
+        </div>
       </div>
     </header>
+    <p id="error" role="alert" hidden></p>
     <p id="message" role="status" hidden></p>
     <ol id="slides" aria-label="Captures in order"></ol>
+    <dialog id="new-dialog" aria-labelledby="new-title">
+      <form method="dialog">
+        <h2 id="new-title">New project</h2>
+        <label for="project-name">Project name</label>
+        <input id="project-name" maxlength="120" required autofocus>
+        <div class="actions">
+          <button class="secondary" type="button" data-cancel>Cancel</button>
+          <button value="create">Create project</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="remove-dialog" aria-labelledby="remove-title">
+      <form method="dialog">
+        <h2 id="remove-title">Remove capture?</h2>
+        <p>The image and its notes will be removed from this project.</p>
+        <div class="actions">
+          <button class="secondary" type="button" data-cancel autofocus>Cancel</button>
+          <button class="danger" value="remove">Remove capture</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </body>
 </html>

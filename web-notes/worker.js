@@ -1,4 +1,3 @@
-import { sourceFor } from "./source.js";
 import { appendCapture, saveNotes } from "./storage.js";
 
 const changes = new BroadcastChannel("capture-notes");
@@ -17,22 +16,21 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-async function updateNotes({ id, key, notes }) {
+async function updateNotes({ id, notes }) {
   await saveNotes(id, notes);
-  changes.postMessage({ type: "notes", id, key, notes });
+  changes.postMessage("changed");
 }
 
-async function capture({ expectedKey, viewport, region }, tab) {
+async function capture({ expectedUrl, projectKey, viewport, region }, tab) {
   async function activeSource() {
     const [active] = await chrome.tabs.query({ windowId: tab.windowId, active: true });
-    const project = sourceFor(active?.url, active?.title);
-    if (active?.id !== tab.id || project?.key !== expectedKey) {
+    if (active?.id !== tab.id || active.url !== expectedUrl) {
       throw new Error("The page changed during capture. Start a new selection.");
     }
-    return { project, referenceUrl: active.url };
+    return active.url;
   }
 
-  const { project, referenceUrl } = await activeSource();
+  const referenceUrl = await activeSource();
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
   await activeSource();
   const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
@@ -55,6 +53,6 @@ async function capture({ expectedKey, viewport, region }, tab) {
     bitmap.close();
   }
 
-  await appendCapture(project, image, referenceUrl, dimensions);
-  changes.postMessage({ type: "capture", key: project.key });
+  await appendCapture(projectKey, image, referenceUrl, dimensions);
+  changes.postMessage("changed");
 }

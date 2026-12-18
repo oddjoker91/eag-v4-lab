@@ -37,8 +37,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 .project h1 { -webkit-line-clamp: 3; font-size: clamp(1.65rem, 5vw, 3rem); }
-#site, #message { color: var(--ink-muted); margin: 0; }
-#site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#message { color: var(--ink-muted); margin: 0; }
 #message { padding: 16px; border: 1px dashed var(--border); border-radius: 12px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 button {
@@ -86,8 +85,52 @@ textarea {
   border-radius: 7px; font: inherit; padding: 9px;
 }
 .project textarea { min-height: 112px; }
-@media (min-height: 420px) {
-  .popup li :is(a, textarea, button) { scroll-margin-top: 185px; }
-}
 .note-status { color: var(--ink-muted); font-size: .75rem; margin: 4px 0 0; }
 .note-status:empty { display: none; }
+
+.brand { display: flex; align-items: center; gap: 7px; }
+.brand img { margin: 0; flex: none; border-radius: 0; }
+#count, #error { color: var(--ink-muted); margin: 0; }
+#error { background: #fff0f1; color: #862137; padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; }
+.project-picker { display: flex; gap: 8px; margin-top: 12px; }
+.project-picker select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+select, input {
+  color: inherit;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+}
+.project-picker button { flex: none; }
+#controls .actions { margin-top: 8px; }
+.popup #controls .actions button { font-size: .82rem; padding-inline: 9px; }
+.card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.card-header h2 { margin: 0; }
+button.remove-capture {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 1.4rem;
+  font-weight: 500;
+  line-height: 1;
+}
+button.remove-capture:hover { color: #862137; background: #fff0f1; }
+dialog {
+  width: min(90vw, 380px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  color: inherit;
+}
+dialog::backdrop { background: rgb(34 35 53 / 45%); }
+dialog input { width: 100%; margin-top: 5px; }
+button.danger { background: #982948; }
+button.danger:hover { background: #791d37; }
+@media (min-height: 420px) {
+  .popup li :is(a, textarea, button) { scroll-margin-top: var(--popup-header-height, 225px); }
+}
