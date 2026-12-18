@@ -217,14 +217,14 @@ async function refresh() {
   if (capture) {
     capture.disabled = !project || !canCapture || startingCapture;
     capture.title = !project ? "Create or choose a project first."
-      : canCapture ? "" : "Open a web page to capture a region.";
+      : canCapture ? "Capture a region" : "Open a web page to capture a region.";
   }
   download.disabled = downloading || !slides.length;
   message.textContent = !project
     ? "Create a named project or choose an existing one to start collecting captures."
     : popup
-    ? "Start a capture on any web page to add it to this project."
-    : "Open Web Notes on a web page and start a capture to add it here.";
+    ? "Choose Capture on any web page to add it to this project."
+    : "Open Web Notes on a web page and choose Capture to add it here.";
   message.hidden = Boolean(slides.length);
 
   const ids = new Set(slides.map(slide => slide.id));

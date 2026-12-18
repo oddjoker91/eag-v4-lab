@@ -14,10 +14,10 @@ If you already have Web Notes installed, extract the updated files into the orig
 ## Use
 
 1. Open Web Notes and click **New project** to enter your own name, or choose an existing project from the picker.
-2. On a web page, choose **Start capture**. Drag over the visible region and release to save it, or press **Esc** to cancel. You can continue on other sites in the same project. Each capture keeps its own source URL.
+2. On a web page, choose **Capture**. Drag over the visible region and release to save it, or press **Esc** to cancel. You can continue on other sites in the same project. Each capture keeps its own source URL.
 3. The popup shows the latest five captures. Choose **Open project** to see and edit every capture. Editing enables **Save note**. Drafts stay available if you close the popup, and a successful save shows **Saved**. Captures, notes, removals, and the current project update in open views in the same Chrome profile.
-4. Click **×** on a capture to remove its image and notes. Save your drafts, then choose **Download notes** to download a standalone HTML file with the project’s images, notes, and source links. You can open the file offline.
-5. Choose **Delete project** to remove the current project, including its captures, notes, and drafts. Create or choose another project to continue capturing.
+4. Click **×** on a capture to remove its image and notes. Save your drafts, then choose **Download** to download a standalone HTML file with the project’s images, notes, and source links. You can open the file offline.
+5. Choose **Delete** to remove the current project, including its captures, notes, and drafts. Create or choose another project to continue capturing.
 
 Projects from earlier versions appear in the project picker. Projects stay in the current Chrome profile. Chrome restricts capture on pages such as the Chrome Web Store and browser settings.
 

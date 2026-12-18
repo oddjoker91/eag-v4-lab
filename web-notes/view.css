@@ -217,7 +217,12 @@ select, input {
 }
 .project-picker button { flex: none; }
 #controls .actions { margin-top: 8px; }
+.popup #controls { container-type: inline-size; }
+.popup #controls .actions { display: grid; grid-template-columns: repeat(4, max-content); }
 .popup #controls .actions button { font-size: .82rem; padding-inline: 9px; }
+@container (max-width: 325px) {
+  .popup #controls .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .card-header h2 { margin: 0; }
 button.remove-capture {
