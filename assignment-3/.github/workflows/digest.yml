@@ -1,0 +1,77 @@
+name: digest
+run-name: ${{ github.event_name == 'repository_dispatch' && format('Digest request | {0} | {1}', github.event.client_payload.reason, github.event.client_payload.request_sha || github.event.client_payload.window_end || github.event.client_payload.request_at || '-') || 'digest' }}
+
+on:
+  schedule:
+    # Two crons (UTC) so the edition is ready on time across DST changes; the second run
+    # skips if today's edition already exists. Adjust these to your timezone:
+    # e.g. 05:30 Asia/Kolkata (UTC+5:30) would be "0 0 * * *". GitHub cron is always UTC and may be delayed.
+    - cron: "23 5 * * *"
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "refresh | cron | collect"
+        default: refresh
+      window_end:
+        description: "ISO timestamp for a manual refresh"
+        required: false
+      test_x:
+        description: "Test one public X profile with a maximum of 10 post reads"
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [digest-refresh]
+
+concurrency:
+  group: digest
+  cancel-in-progress: false
+
+permissions:
+  contents: write # only for the state-db release asset
+
+jobs:
+  build:
+    # ubuntu-slim (1 vCPU, cheaper) also works for this job if available on your plan.
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run engine
+        env:
+          REASON: ${{ github.event.client_payload.reason || github.event.inputs.reason || 'cron' }}
+          WINDOW_END: ${{ github.event.client_payload.window_end || github.event.inputs.window_end }}
+          SOURCE_ID: ${{ github.event.client_payload.source_id }}
+          REQUEST_AT: ${{ github.event.client_payload.request_at }}
+          TEST_X: ${{ github.event_name == 'workflow_dispatch' && inputs.test_x }}
+          X_TOKEN: ${{ secrets.X_TOKEN }}
+          X_API_ENABLED: ${{ vars.X_API_ENABLED }}
+          STATE_REPO: ${{ vars.STATE_REPO }}
+          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+          DIGEST_PASSPHRASE: ${{ secrets.DIGEST_PASSPHRASE }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          HARD_CAP_USD: ${{ vars.HARD_CAP_USD }}
+          TZ: ${{ vars.TZ }}
+          ENGINE_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          DIGEST_DB_PATH: ${{ runner.temp }}/digest.db
+        run: |
+          if [[ "$TEST_X" == true ]]; then
+            python -m digest_engine test-x
+            exit $?
+          fi
+          case "$REASON" in refresh|cron|collect|summary) ;; *) REASON=cron ;; esac
+          args=(--reason "$REASON")
+          if [[ "$REASON" == refresh && -n "$WINDOW_END" ]]; then args+=(--window-end "$WINDOW_END"); fi
+          if [[ "$REASON" == summary ]]; then args+=(--request-at "$REQUEST_AT"); fi
+          if [[ "$REASON" == refresh && -n "$SOURCE_ID" ]]; then args+=(--source-id "$SOURCE_ID"); fi
+          python -m digest_engine run "${args[@]}"

@@ -1,0 +1,15 @@
+{
+  "description": "Digest v1 crypto test vector. key = PBKDF2-HMAC-SHA256(passphrase UTF-8, base64-decoded kdf.salt, 600000, 32). envelope = AES-256-GCM(key, iv, plaintext UTF-8, AAD = path UTF-8).",
+  "passphrase": "correct horse battery staple",
+  "kdf": {
+    "v": 1,
+    "kdf": "PBKDF2-SHA256",
+    "iter": 600000,
+    "salt": "AAECAwQFBgcICQoLDA0ODw=="
+  },
+  "keyHex": "ef177144eec9420cbc1093d2a8b344a92bc506d0d4ec9c028dd19f8324d8c1e6",
+  "path": "sources/ab12cd34ef56.json.enc",
+  "iv": "ZGVmZ2hpamtsbW5v",
+  "plaintext": "{\"v\":1,\"id\":\"ab12cd34ef56\",\"title\":\"Two Minute Papers ✓\"}",
+  "envelope": "{\"v\":1,\"alg\":\"AES-256-GCM\",\"iv\":\"ZGVmZ2hpamtsbW5v\",\"ct\":\"8cL5oIY61EfovT/fUXLe6fb10bY5WVJ/xpZ9ywUul+A8njd5ES1M1PEg3J/rjg/CRSKLT6Myxy4VK9+RC/FGS3zFzWEfYIjd5Z8c\"}"
+}

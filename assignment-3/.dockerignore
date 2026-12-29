@@ -1,0 +1,5 @@
+*
+!requirements.txt
+!digest_engine/
+!digest_engine/**
+digest_engine/**/__pycache__

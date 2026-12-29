@@ -1,0 +1,61 @@
+name: relay
+
+# Forwards a refresh request (pushed by the extension) to the engine repo.
+# No code is checked out; the only secret is a fine-grained token allowed to dispatch to digest-engine.
+on:
+  push:
+    branches: [main]
+    paths: [refresh-request.json]
+
+permissions:
+  contents: write # publish failed handoffs in digest-state
+
+concurrency:
+  group: relay
+  cancel-in-progress: true
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Dispatch to engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISPATCH_TOKEN: ${{ secrets.ENGINE_DISPATCH_TOKEN }}
+          ENGINE_REPO: ${{ vars.ENGINE_REPO || format('{0}/digest-engine', github.repository_owner) }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          request=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/$REPO/contents/refresh-request.json?ref=$SHA")
+          payload=$(jq -c --arg sha "$SHA" '{event_type: "digest-refresh", client_payload:
+            ({reason: (if .reason == "summary" then "summary" elif .reason == "collect" then "collect" else "refresh" end), request_sha: $sha}
+            + (if .reason == "refresh" and .manual == true and (.at | type) == "string"
+               then ({window_end: .at} + (if (.sourceId | type) == "string" then {source_id: .sourceId} else {} end))
+               elif .reason == "summary" and (.at | type) == "string"
+               then {request_at: .at} else {} end))}
+            ' <<< "$request")
+          if code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $DISPATCH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$ENGINE_REPO/dispatches" \
+            -d "$payload") && [[ "$code" == 204 ]]; then
+            exit 0
+          fi
+
+          case "$code" in
+            401|403|404) error="GitHub rejected the Digest connection. Open Digest Settings and choose Reconnect." ;;
+            *) error="GitHub could not start this request. Please try again." ;;
+          esac
+          echo "Engine dispatch failed (HTTP ${code:-000})."
+          marker="https://api.github.com/repos/$REPO/contents/meta/relay-status.json"
+          sha=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$marker" | jq -r '.sha // empty')
+          content=$(jq -c --arg error "$error" --arg at "$(date -u +%FT%TZ)" \
+            '{requestAt: .at, reason: .reason, state: "failed", error: $error, at: $at}' <<< "$request" | base64 -w0)
+          body=$(jq -cn --arg content "$content" --arg sha "$sha" \
+            '{message: "relay: report dispatch failure", content: $content} + (if $sha == "" then {} else {sha: $sha} end)')
+          curl -fsS -X PUT -H "Authorization: Bearer $GH_TOKEN" "$marker" -d "$body" -o /dev/null
+          exit 1

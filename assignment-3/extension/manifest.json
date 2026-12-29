@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Digest",
+  "version": "1.7.2",
+  "description": "Your private daily digest, built by GitHub and read here.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1cvi8w9viZcuPjcwrcuAW35EP0E38RauIwpfEpom/lKiToG3PWz4l8B85CDGRbzVazpuJXnxjMuiW3jOuvfApDtwx2eVMSOGZo3L1kc0+uR4b5dglYBLL6Vxopc/CbLvpGwonGXPuyUytx84or9bRmHIEa05cxlXw/9eWRPdi99L9EAFSBqqObYYCS0M/m6GddSspH38AV97TYkb6E4QZjOvXAOGhEwskdQylanoUPgAC+w5RfOu94DGtcHe7uwz6f0TUuzBskZxnez6auLrfxJh5avk3ol+30j+IzlPS/7RFPHvhLCvDIcvQjFQDlgUrNct3NFz7XOHeuiQ6gBE+wIDAQAB",
+  "minimum_chrome_version": "138",
+  "permissions": ["storage", "alarms", "activeTab", "sidePanel"],
+  "host_permissions": ["https://api.github.com/*", "https://github.com/login/*", "https://www.youtube.com/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "dashboard.html" },
+  "action": {
+    "default_title": "Digest",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "24": "icons/icon-24.png", "32": "icons/icon-32.png" }
+  },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" }
+}

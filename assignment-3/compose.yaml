@@ -1,0 +1,15 @@
+services:
+  telegram:
+    build: .
+    env_file:
+      - path: .env.telegram
+        format: raw
+    ports:
+      - "127.0.0.1:18791:18791"
+    restart: unless-stopped
+    stop_grace_period: 45s
+    volumes:
+      - telegram-state:/var/lib/digest
+
+volumes:
+  telegram-state:

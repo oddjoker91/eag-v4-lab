@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digest</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="view.css">
+  <script type="module" src="dashboard.js"></script>
+</head>
+<body class="page">
+  <main>
+    <div id="gate" hidden>
+      <img src="icons/icon-128.png" width="84" height="84" alt="">
+      <h1>Digest</h1>
+      <div class="card sign-in">
+        <div id="start">
+          <p>Everything you follow, in one calm place.</p>
+          <button id="sign-in" type="button">Sign in with GitHub</button>
+        </div>
+        <div id="code-step" hidden>
+          <p>Enter this code on GitHub:</p>
+          <p id="code"></p>
+          <div class="actions">
+            <button id="copy" type="button">Copy code and open GitHub</button>
+            <button id="cancel-sign-in" class="secondary" type="button">Cancel</button>
+          </div>
+        </div>
+        <p id="gate-status" class="note" role="status"></p>
+        <a id="install" target="_blank" rel="noopener" hidden>Give Digest access to digest-state, then sign in again</a>
+      </div>
+    </div>
+
+    <div id="digest" hidden>
+      <header>
+        <div>
+          <button id="back" class="text" type="button" hidden>‹ Today</button>
+          <p id="date"></p>
+          <h1 id="title"></h1>
+          <p id="count"></p>
+        </div>
+        <div class="toolbar">
+          <div class="tabs" role="group" aria-label="View">
+            <button type="button" data-view="links">Sources</button>
+            <button type="button" data-view="latest">Latest</button>
+          </div>
+          <button id="new-link" class="round" type="button" aria-label="Follow a link" title="Follow a link">+</button>
+          <button id="more" class="round" type="button" popovertarget="options" aria-label="More options">⋯</button>
+        </div>
+        <div id="options" class="menu" popover="auto">
+          <label for="hours">Show the last</label>
+          <div class="select">
+            <select id="hours">
+              <option value="24">24 hours</option>
+              <option value="72">3 days</option>
+              <option value="168">7 days</option>
+            </select>
+          </div>
+          <fieldset id="appearance" class="tabs">
+            <legend>Appearance</legend>
+            <label><input type="radio" name="appearance" value="auto" checked>Auto</label>
+            <label><input type="radio" name="appearance" value="light">Light</label>
+            <label><input type="radio" name="appearance" value="dark">Dark</label>
+          </fieldset>
+          <button id="new-group" type="button">New group</button>
+          <button id="refresh" type="button">Refresh now</button>
+          <button id="read-all" type="button">Mark all read</button>
+          <button id="sign-out" type="button">Sign out</button>
+        </div>
+      </header>
+      <p id="progress" class="note" role="status"></p>
+      <p id="problem" class="error" role="alert" hidden></p>
+      <p id="message" role="status" hidden></p>
+      <div id="content"></div>
+      <footer>
+        <p id="health" class="note"></p>
+      </footer>
+    </div>
+
+    <dialog id="add-dialog" aria-labelledby="add-title">
+      <form id="add">
+        <h2 id="add-title">Follow a link</h2>
+        <label for="link">Channel, blog, news site, subreddit or X profile</label>
+        <input id="link" placeholder="youtube.com/@name" autocomplete="off" spellcheck="false" required autofocus>
+        <p id="add-status" class="note" role="status"></p>
+        <ul id="preview" hidden></ul>
+        <div class="actions">
+          <button id="add-button">Follow</button>
+          <button id="import" class="secondary" type="button">Import a list</button>
+          <button class="secondary" type="button" data-cancel>Close</button>
+        </div>
+        <input id="file" type="file" accept=".json,.opml,.xml" hidden>
+      </form>
+    </dialog>
+    <dialog id="group-dialog" aria-labelledby="group-title">
+      <form method="dialog">
+        <h2 id="group-title"></h2>
+        <label for="group-name">Name</label>
+        <input id="group-name" maxlength="60" placeholder="A person or a topic" autocomplete="off" autofocus>
+        <div id="members" role="group" aria-label="Links in this group"></div>
+        <p id="group-status" class="note" role="status"></p>
+        <div class="actions">
+          <button>Save</button>
+          <button class="secondary" type="button" data-cancel>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="pick-dialog" aria-labelledby="pick-title">
+      <form method="dialog">
+        <h2 id="pick-title"></h2>
+        <label for="pick">A link can be in one group</label>
+        <div class="select"><select id="pick" autofocus></select></div>
+        <div class="actions">
+          <button>Save</button>
+          <button class="secondary" type="button" data-cancel>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="focus-dialog" aria-labelledby="focus-title">
+      <form method="dialog">
+        <h2 id="focus-title"></h2>
+        <label for="focus">What should its key points focus on?</label>
+        <input id="focus" maxlength="200" placeholder="Leave empty for no focus" autocomplete="off" autofocus>
+        <div class="actions">
+          <button>Save</button>
+          <button class="secondary" type="button" data-cancel>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="remove-dialog" aria-labelledby="remove-title">
+      <form method="dialog">
+        <h2 id="remove-title"></h2>
+        <p>Its posts will disappear from your digest.</p>
+        <div class="actions">
+          <button class="danger">Stop following</button>
+          <button class="secondary" type="button" data-cancel autofocus>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>
