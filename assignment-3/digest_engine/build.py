@@ -147,7 +147,7 @@ def run(reason: str = "cron", dry_run: bool = False, window_end: str | None = No
         return _run_summary(st, settings, request_at, dry_run)
     _status(st, "running", window_end=window_end)
     db_path = Path(os.environ.get("DIGEST_DB_PATH", "digest.db"))
-    release = None if dry_run else release_from_env()
+    release = None if dry_run else release_from_env(st.key)
     try:
         if release:
             try:
@@ -186,7 +186,7 @@ def _run_summary(st: State, settings: dict[str, Any], request_at: str | None, dr
     try:
         if settings.get("aiEnabled") is not True:
             raise ValueError("Turn on AI Summary in Digest first.")
-        release = None if dry_run else release_from_env()
+        release = None if dry_run else release_from_env(st.key)
         db_path = Path(os.environ.get("DIGEST_DB_PATH", "digest.db"))
         if release:
             release.download(db_path)
@@ -299,8 +299,9 @@ def _build(st: State, db: DB, settings: dict[str, Any], now_local: datetime, tod
                 raw.extend(fn(s, fetcher, db))
             db.record_health(s["id"], True, None)
         except Exception as e:  # noqa: BLE001
-            db.record_health(s["id"], False, f"{type(e).__name__}: {e}")
-            result.errors.append(f"{s['id']}: {e}")
+            message = str(e) if re.fullmatch(r"HTTP [1-5][0-9]{2}", str(e)) else type(e).__name__
+            db.record_health(s["id"], False, message)
+            result.errors.append(f"{s['id']}: {message}")
     cap_items, cap_files = [], []
     if not scoped or any(src.get("platform") == "reddit" for src in targets.values()):
         cap_items, cap_files = ingest_captures(st, targets)

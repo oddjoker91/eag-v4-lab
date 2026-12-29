@@ -1,5 +1,5 @@
 // Local config, unlock/lock, and encrypted repo document helpers.
-import { GitHub } from './github.js';
+import { GitHub, api } from './github.js';
 import { b64decode, b64encode, deriveRawKey, importAesKey, newKdfDoc, open, randomHex, seal } from './crypto.js';
 
 const TOKEN_AAD = 'local/token';
@@ -15,7 +15,7 @@ export function parsePairing(code) {
   const s = code.trim().replace(/-/g, '+').replace(/_/g, '/');
   const padded = s + '='.repeat((4 - (s.length % 4)) % 4);
   const j = JSON.parse(new TextDecoder().decode(b64decode(padded)));
-  const ok = (v) => typeof v === 'string' && /^[A-Za-z0-9_.-]{1,100}$/.test(v);
+  const ok = (v) => typeof v === 'string' && v !== '.' && v !== '..' && /^[A-Za-z0-9_.-]{1,100}$/.test(v);
   if (!ok(j.owner) || !ok(j.repo)) throw new Error('Pairing code is missing owner/repo');
   return { owner: j.owner, repo: j.repo, engine: ok(j.engine) ? j.engine : 'digest-engine' };
 }
@@ -49,6 +49,9 @@ export async function getSession() {
  * @param {{pairing:Pairing, token:string, passphrase:string, create?:boolean}} p
  */
 export async function setup({ pairing, token, passphrase, create = false }) {
+  const { owner, repo } = pairing;
+  const stateRepo = await api(token, 'GET', `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
+  if (stateRepo.private !== true) throw new Error('The Digest state repository must be private.');
   const gh = new GitHub({ owner: pairing.owner, repo: pairing.repo, token });
   const kdfFile = await gh.getRaw('kdf.json');
   let kdf;
@@ -137,9 +140,9 @@ export async function readEnc(s, path, ref) {
 }
 
 /** @param {Session} s @param {string} path @param {unknown} doc */
-export async function writeEnc(s, path, doc) {
+export async function writeEnc(s, path, doc, signal) {
   const env = await seal(s.key, path, doc);
-  await s.gh.put(path, JSON.stringify(env));
+  await s.gh.put(path, JSON.stringify(env), undefined, signal);
 }
 
 /** @param {Session} s @param {string} path @param {string} [ref] */
@@ -149,8 +152,8 @@ export async function readPlain(s, path, ref) {
 }
 
 /** @param {Session} s @param {string} path @param {unknown} doc */
-export async function writePlain(s, path, doc) {
-  await s.gh.put(path, JSON.stringify(doc));
+export async function writePlain(s, path, doc, signal) {
+  await s.gh.put(path, JSON.stringify(doc), undefined, signal);
 }
 
 /**

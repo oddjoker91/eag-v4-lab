@@ -13,6 +13,8 @@ from uuid import uuid4
 
 import requests
 
+from .crypto import decrypt_bytes, encrypt_bytes
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items(
   item_id TEXT PRIMARY KEY, source_id TEXT, url TEXT, title TEXT, text TEXT,
@@ -243,17 +245,24 @@ def _to_unsigned(v: int) -> int:
 TAG = "state-db"
 ASSET = "digest.db"
 VERSIONED_ASSET = re.compile(r"digest-[0-9]{20}-[0-9a-f]{32}\.db")
+CACHE_AAD = "release/state-db/"
+SQLITE_HEADER = b"SQLite format 3\x00"
 log = logging.getLogger("digest")
 
 
 class ReleaseDB:
-    def __init__(self, repo: str, token: str) -> None:
+    def __init__(self, repo: str, token: str, key: bytes) -> None:
         self.repo = repo
+        self.key = key
         self.s = requests.Session()
         self.s.headers.update({"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                                "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "digest-engine"})
 
     def _release(self) -> dict[str, Any]:
+        repo = self.s.get(f"https://api.github.com/repos/{self.repo}", timeout=30)
+        repo.raise_for_status()
+        if repo.json().get("private") is not True:
+            raise RuntimeError("The engine repository must be private to store the item cache.")
         r = self.s.get(f"https://api.github.com/repos/{self.repo}/releases/tags/{TAG}", timeout=30)
         if r.status_code == 404:
             r = self.s.post(f"https://api.github.com/repos/{self.repo}/releases", timeout=30,
@@ -264,45 +273,82 @@ class ReleaseDB:
 
     @staticmethod
     def _snapshots(release: dict[str, Any]) -> list[dict[str, Any]]:
-        assets = [asset for asset in release.get("assets", [])
-                  if asset.get("state") == "uploaded" and asset.get("size", 0) > 0
-                  and (asset["name"] == ASSET or VERSIONED_ASSET.fullmatch(asset["name"]))]
-        return sorted(assets, key=lambda asset: (asset["name"] != ASSET, asset["name"]), reverse=True)
+        snapshots = []
+        for asset in release.get("assets", []):
+            name = asset["name"].removesuffix(".enc")
+            if asset.get("state") == "uploaded" and asset.get("size", 0) > 0 and (
+                name == ASSET or VERSIONED_ASSET.fullmatch(name)
+            ):
+                snapshots.append(asset)
+        return sorted(snapshots, key=lambda asset: (
+            asset["name"].removesuffix(".enc") != ASSET, asset["name"],
+        ), reverse=True)
+
+    def _read_asset(self, asset: dict[str, Any]) -> bytes:
+        response = self.s.get(asset["url"], headers={"Accept": "application/octet-stream"}, timeout=120)
+        response.raise_for_status()
+        data = response.content
+        if len(data) != asset["size"]:
+            raise RuntimeError("GitHub returned an incomplete item cache.")
+        name = asset["name"]
+        if name.endswith(".enc"):
+            data = decrypt_bytes(self.key, CACHE_AAD + name, data)
+        if not data.startswith(SQLITE_HEADER):
+            raise RuntimeError("GitHub returned an invalid item cache.")
+        return data
 
     def download(self, dest: Path) -> bool:
         snapshots = self._snapshots(self._release())
         if not snapshots:
             return False
-        asset = snapshots[0]
-        r = self.s.get(asset["url"], headers={"Accept": "application/octet-stream"}, timeout=120)
-        r.raise_for_status()
-        if len(r.content) != asset["size"] or not r.content.startswith(b"SQLite format 3\x00"):
-            raise RuntimeError("GitHub returned an incomplete or invalid item cache.")
-        dest.write_bytes(r.content)
+        data = self._read_asset(snapshots[0])
+        with os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as handle:
+            os.chmod(dest, 0o600)
+            handle.write(data)
         return True
 
-    def upload(self, src: Path) -> None:
-        rel = self._release()
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
-        name = f"digest-{stamp}-{uuid4().hex}.db"
-        data = src.read_bytes()
-        upload_url = rel["upload_url"].split("{")[0]
-        r = self.s.post(upload_url, params={"name": name}, data=data, timeout=300,
-                        headers={"Content-Type": "application/octet-stream"})
-        r.raise_for_status()
-        asset = r.json()
+    def _upload_asset(self, release: dict[str, Any], name: str, cache: bytes) -> dict[str, Any]:
+        data = encrypt_bytes(self.key, CACHE_AAD + name, cache).encode("utf-8")
+        upload_url = release["upload_url"].split("{")[0]
+        response = self.s.post(upload_url, params={"name": name}, data=data, timeout=300,
+                               headers={"Content-Type": "application/octet-stream"})
+        response.raise_for_status()
+        asset = response.json()
         if asset.get("name") != name or asset.get("state") != "uploaded" or asset.get("size") != len(data):
             raise RuntimeError("GitHub did not confirm the item cache upload.")
-        # Retain the previous verified snapshot and the legacy asset for rollback.
-        for old in self._snapshots(rel)[1:]:
-            if old["name"] == ASSET:
+        return asset
+
+    def migrate_plaintext(self) -> int:
+        """Replace legacy assets only after their encrypted replacements are read and verified."""
+        release = self._release()
+        snapshots = {asset["name"]: asset for asset in self._snapshots(release)}
+        migrated = 0
+        for name, asset in snapshots.items():
+            if name.endswith(".enc"):
                 continue
+            data = self._read_asset(asset)
+            replacement = snapshots.get(name + ".enc") or self._upload_asset(release, name + ".enc", data)
+            if self._read_asset(replacement) != data:
+                raise RuntimeError("The encrypted item cache did not match the legacy snapshot.")
+            self.s.delete(asset["url"], timeout=30).raise_for_status()
+            migrated += 1
+        return migrated
+
+    def upload(self, src: Path) -> None:
+        release = self._release()
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
+        name = f"digest-{stamp}-{uuid4().hex}.db.enc"
+        self._upload_asset(release, name, src.read_bytes())
+        # Keep the latest previous encrypted snapshot for rollback. The migration handles plaintext.
+        previous = [asset for asset in self._snapshots(release)
+                    if asset["name"].endswith(".enc") and asset["name"] != ASSET + ".enc"]
+        for old in previous[1:]:
             try:
                 self.s.delete(old["url"], timeout=30).raise_for_status()
             except requests.RequestException:
                 log.warning("Could not remove an older item cache snapshot.")
 
 
-def release_from_env() -> ReleaseDB | None:
+def release_from_env(key: bytes) -> ReleaseDB | None:
     repo, tok = os.environ.get("ENGINE_REPO"), os.environ.get("GITHUB_TOKEN")
-    return ReleaseDB(repo, tok) if repo and tok else None
+    return ReleaseDB(repo, tok, key) if repo and tok else None

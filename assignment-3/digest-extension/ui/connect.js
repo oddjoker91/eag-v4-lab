@@ -4,7 +4,19 @@ import { ENGINE_REPO, STATE_REPO } from '../lib/config.js';
 import { STEPS, checkRepos, existingSetup, getLogin, joinExisting, installUrl, newRepoUrl, passStrength, pollDeviceFlow, startDeviceFlow } from '../lib/setup.js';
 import { saveConnected } from '../lib/store.js';
 
-export const TOKEN_NOTE = 'This sign-in can only reach digest-engine and digest-state.';
+export const TOKEN_NOTE = 'The browser signs in separately from the two GitHub Actions workflow tokens.';
+
+export function workflowTokenInputs(engine = ENGINE_REPO, state = STATE_REPO) {
+  const stateToken = h('input', { class: 'in', type: 'password', attrs: { autocomplete: 'off', 'aria-label': `${state} workflow token` } });
+  const dispatchToken = h('input', { class: 'in', type: 'password', attrs: { autocomplete: 'off', 'aria-label': `${engine} workflow token` } });
+  return {
+    node: h('div', null,
+      h('p', { class: 'm', text: 'Create two fine-grained GitHub tokens. Give each Contents read/write on only the named repository.' }),
+      h('label', null, `${state} workflow token`, stateToken),
+      h('label', null, `${engine} workflow token`, dispatchToken)),
+    values: () => ({ stateToken: stateToken.value.trim(), dispatchToken: dispatchToken.value.trim() }),
+  };
+}
 
 /**
  * Device Flow block. Calls onToken(token) on success.
@@ -49,7 +61,7 @@ export function renderConnect(mount, header, cb) {
   const screen = (title, ...kids) => mount(header(title), h('main', { class: 'main' }, ...kids));
   screen('Set up Digest',
     h('p', { text: 'Digest builds a daily summary of the sources you follow. It runs for free in two private repos on your GitHub account.' }),
-    h('p', { class: 'm', text: 'Sign in with the Digest GitHub app, create two empty private repos, then one click uploads the engine, stores the secrets and builds your first edition.' }),
+    h('p', { class: 'm', text: 'Sign in with the Digest GitHub app, create two empty private repos, then Digest uploads the engine and uses separate workflow tokens to build editions.' }),
     deviceFlowBox((token) => repoScreen(screen, token, cb)),
     h('p', { class: 'm', text: TOKEN_NOTE }),
     h('button', { class: 'link', text: 'Advanced: I already have repos', onclick: cb.onAdvanced }));
@@ -63,7 +75,13 @@ async function repoScreen(screen, token, cb) {
   }
   // Already set up on another computer: only the passphrase is needed.
   const existing = await existingSetup(token, owner);
-  if (existing) { welcomeBack(screen, token, owner, existing, cb); return; }
+  if (existing) {
+    try {
+      await checkRepos(token, owner);
+      welcomeBack(screen, token, owner, existing, cb);
+      return;
+    } catch { /* Show the repository picker so the user can correct access. */ }
+  }
   const msg = h('div');
   const next = h('button', { class: 'btn', text: 'Re-check', onclick: async () => {
     put(msg, h('p', { class: 'm', text: 'Checking…' }));
@@ -120,6 +138,7 @@ function welcomeBack(screen, token, owner, existing, cb) {
 }
 
 function askDetails(screen, token, owner, cb) {
+  const workflowTokens = workflowTokenInputs();
   const pass = h('input', { class: 'in', type: 'password', placeholder: 'Passphrase (12+ characters)', autocomplete: 'new-password' });
   const pass2 = h('input', { class: 'in', type: 'password', placeholder: 'Repeat passphrase', autocomplete: 'new-password' });
   const meter = h('div', { class: 'm' });
@@ -135,7 +154,7 @@ function askDetails(screen, token, owner, cb) {
     if (pass.value.length < 12) { msg.textContent = 'Use a passphrase of at least 12 characters.'; return; }
     if (pass.value !== pass2.value) { msg.textContent = 'Passphrases do not match.'; return; }
     const ctx = {
-      token, owner, passphrase: pass.value,
+      token, owner, passphrase: pass.value, ...workflowTokens.values(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     };
     if (!collectOk.checked) { runSteps(screen, ctx, cb); return; }
@@ -151,7 +170,7 @@ function askDetails(screen, token, owner, cb) {
   screen('Set up Digest',
     h('div', { class: 'lab', text: 'PASSPHRASE' }),
     h('p', { class: 'm', text: 'Encrypts everything in digest-state. You need it on every device. It can\'t be recovered: if you forget it, your data is lost.' }),
-    pass, pass2, meter,
+    pass, pass2, meter, workflowTokens.node,
     h('div', { class: 'lab', text: 'REDDIT COLLECT' }),
     h('p', { class: 'm', text: 'Collect reads new posts from the subreddits you follow, using your own logged-in browser, so they appear in your digest. Only reads, one background tab, at most every few hours.' }),
     h('p', { class: 'warn', text: "Risk: this is against Reddit's Responsible Builder Policy (approval required). Possible account suspension." }),

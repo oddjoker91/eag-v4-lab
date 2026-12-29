@@ -4,6 +4,8 @@ services:
     env_file:
       - path: .env.telegram
         format: raw
+    environment:
+      DIGEST_TRACE_HOST: 0.0.0.0
     ports:
       - "127.0.0.1:18791:18791"
     restart: unless-stopped

@@ -1,5 +1,5 @@
 // Service worker: badge polling, stale-edition refresh, read-state sync, Collect jobs.
-import { HOSTS, cancelCollect, flushPassive, getJob, passiveTargets, queuePassive, resumeCollect, startCollect, syncPassive } from './collect.js';
+import { HOSTS, cancelCollect, flushPassive, getJob, lockCollect, passiveTargets, queuePassive, resumeCollect, startCollect, syncPassive } from './collect.js';
 import { touchDevice } from './lib/devices.js';
 import { badgeCount, getMyReads, readUnion, todayIn } from './lib/state.js';
 import { allItems, limitEdition } from './lib/layout.js';
@@ -309,6 +309,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     .then(() => fn(msg))
     .then((result) => sendResponse({ ok: true, result }), (e) => sendResponse({ ok: false, error: String(e?.message || e) }));
   return true;
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'session' && changes.rawKey?.oldValue && changes.rawKey.oldValue !== changes.rawKey.newValue) {
+    lockCollect().catch(() => {});
+  }
 });
 
 // Worker may be restarted at any time: make sure a Collect job left running is resumed or cleaned up.

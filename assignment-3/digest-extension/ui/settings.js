@@ -3,8 +3,8 @@ import { ask, h, put, seg, sheet, platformIcon, openTab } from './dom.js';
 import { readEnc, readPlain, writeEnc, nowIso, disconnect, replaceToken, getSession } from '../lib/store.js';
 import { api } from '../lib/github.js';
 import { X_SOURCE_LIMITS, xSourceLimit } from '../lib/layout.js';
-import { deviceFlowBox, TOKEN_NOTE } from './connect.js';
-import { STEPS, updateTokenSecrets } from '../lib/setup.js';
+import { deviceFlowBox, TOKEN_NOTE, workflowTokenInputs } from './connect.js';
+import { STEPS, checkRepos, setRuntimeSecrets } from '../lib/setup.js';
 import { lookbackDays, REFRESH_WINDOWS } from '../collect.js';
 import { defaultDeviceName, listDevices, removeDevice, touchDevice } from '../lib/devices.js';
 import { agoText, relTime } from '../lib/time.js';
@@ -115,6 +115,7 @@ export async function renderSettings(app, shell, header) {
     row('GitHub', h('span', { class: 'm', text: authKind === 'app' ? 'Digest app (2 repos only)' : 'Fine-grained token' })),
     h('div', { class: 'actions' },
       h('button', { class: 'btn ghost', text: 'Reconnect', onclick: () => reconnectSheet(app) }),
+      h('button', { class: 'btn ghost', text: 'Workflow tokens', onclick: () => workflowTokensSheet(app) }),
       h('button', { class: 'btn ghost', text: 'Update engine', onclick: async (ev) => {
         const btn = ev.currentTarget;
         btn.disabled = true; btn.textContent = 'Updating…';
@@ -140,14 +141,35 @@ export async function renderSettings(app, shell, header) {
   shell(header('Settings'), body);
 }
 
-/** Re-run the device flow and swap the stored token (and the engine/relay secrets). @param {any} app */
+function workflowTokensSheet(app) {
+  const { gh, pairing } = app.st.s;
+  const { owner, engine = 'digest-engine', repo } = pairing;
+  const fields = workflowTokenInputs(engine, repo);
+  const message = h('p', { class: 'm', attrs: { role: 'status' } });
+  const save = h('button', { class: 'btn', text: 'Save workflow tokens', onclick: async () => {
+    save.disabled = true;
+    try {
+      const { stateToken, dispatchToken } = fields.values();
+      await setRuntimeSecrets(gh.cfg.token, owner, engine, repo, stateToken, dispatchToken);
+      close();
+      app.toast('Workflow tokens saved');
+    } catch (error) {
+      message.textContent = error?.message || String(error);
+      message.className = 'err';
+      save.disabled = false;
+    }
+  } });
+  const close = sheet('Workflow tokens', [fields.node, message, save]);
+}
+
+/** Re-run the device flow and swap the browser token. @param {any} app */
 export function reconnectSheet(app) {
   const s = app.st.s;
   const close = sheet('Reconnect GitHub', [
-    h('p', { class: 'm', text: 'Sign in again, e.g. after revoking access. The engine and relay secrets are updated to the new sign-in.' }),
+    h('p', { class: 'm', text: 'Sign in again to renew the browser’s connection.' }),
     deviceFlowBox(async (token) => {
       try {
-        await updateTokenSecrets(token, s.pairing.owner, s.pairing.engine, s.pairing.repo);
+        await checkRepos(token, s.pairing.owner, s.pairing.engine, s.pairing.repo);
         await replaceToken(s.key, token, 'app');
         app.st.s = await getSession();
         close();

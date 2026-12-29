@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       reason:
-        description: "refresh | cron | collect"
+        description: "refresh | cron | collect | protect-cache"
         default: refresh
       window_end:
         description: "ISO timestamp for a manual refresh"
@@ -65,6 +65,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           DIGEST_DB_PATH: ${{ runner.temp }}/digest.db
         run: |
+          if [[ "$REASON" == protect-cache && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python -m digest_engine protect-cache
+            exit $?
+          fi
           if [[ "$TEST_X" == true ]]; then
             python -m digest_engine test-x
             exit $?

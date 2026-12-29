@@ -9,6 +9,10 @@ from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection, HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+from urllib3.exceptions import ConnectTimeoutError, NameResolutionError, NewConnectionError
 
 TIMEOUT = 15
 MAX_BYTES = 5 * 1024 * 1024
@@ -29,31 +33,76 @@ def _ip_blocked(ip: str) -> bool:
             or a.is_reserved or a.is_unspecified or not a.is_global)
 
 
-def check_url(url: str, resolve: bool = True) -> None:
-    """Raise BlockedURL for non-http(s) schemes or hosts resolving to non-public IPs."""
+def check_url(url: str) -> None:
+    """Validate the URL shape before the connection checks its resolved address."""
     p = urlsplit(url)
-    if p.scheme not in ("http", "https"):
-        raise BlockedURL(f"scheme not allowed: {p.scheme!r}")
-    host = p.hostname
-    if not host:
-        raise BlockedURL("no host")
-    try:
-        if _ip_blocked(host):
-            raise BlockedURL(f"blocked ip: {host}")
-        return
-    except ValueError:
-        pass  # not a literal IP
-    if host.lower() in ("localhost",) or host.lower().endswith((".localhost", ".local", ".internal")):
-        raise BlockedURL(f"blocked host: {host}")
-    if not resolve:
-        return
-    try:
-        infos = socket.getaddrinfo(host, p.port or (443 if p.scheme == "https" else 80))
-    except socket.gaierror as e:
-        raise BlockedURL(f"dns failure: {host}") from e
-    for info in infos:
-        if _ip_blocked(str(info[4][0])):
-            raise BlockedURL(f"{host} resolves to blocked ip {info[4][0]}")
+    if p.scheme not in ("http", "https") or not p.hostname or p.username is not None or p.password is not None:
+        raise BlockedURL("Expected an HTTP or HTTPS URL without credentials.")
+    host = p.hostname.rstrip(".").lower()
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        raise BlockedURL("Private destination blocked.")
+
+
+class _PublicConnection:
+    def _new_conn(self):
+        """Connect directly to a validated socket address; keep the original TLS hostname."""
+        try:
+            addresses = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
+        except socket.gaierror as error:
+            raise NameResolutionError(self.host, self, error) from error
+        if not addresses or any(_ip_blocked(address[0]) for _, _, _, _, address in addresses):
+            raise NewConnectionError(self, "Private destination blocked.")
+
+        last_error = None
+        for family, kind, proto, _, address in addresses:
+            connection = None
+            try:
+                connection = socket.socket(family, kind, proto)
+                connection.settimeout(self.timeout)
+                for option in self.socket_options or ():
+                    connection.setsockopt(*option)
+                if self.source_address:
+                    connection.bind(self.source_address)
+                connection.connect(address)
+                return connection
+            except OSError as error:
+                if connection:
+                    connection.close()
+                last_error = error
+        if isinstance(last_error, TimeoutError):
+            raise ConnectTimeoutError(self, "Source connection timed out.") from last_error
+        raise NewConnectionError(self, "Could not connect to the source.") from last_error
+
+
+class _PublicHTTPConnection(_PublicConnection, HTTPConnection):
+    pass
+
+
+class _PublicHTTPSConnection(_PublicConnection, HTTPSConnection):
+    pass
+
+
+class _PublicHTTPPool(HTTPConnectionPool):
+    ConnectionCls = _PublicHTTPConnection
+
+
+class _PublicHTTPSPool(HTTPSConnectionPool):
+    ConnectionCls = _PublicHTTPSConnection
+
+
+class _PublicAdapter(HTTPAdapter):
+    def init_poolmanager(self, *args, **kwargs):
+        super().init_poolmanager(*args, **kwargs)
+        self.poolmanager.pool_classes_by_scheme = {"http": _PublicHTTPPool, "https": _PublicHTTPSPool}
+
+
+def _source_session() -> requests.Session:
+    session = requests.Session()
+    session.trust_env = False
+    adapter = _PublicAdapter()
+    session.mount("http://", adapter)
+    session.mount("https://", adapter)
+    return session
 
 
 @dataclass
@@ -70,8 +119,7 @@ class Response:
 
 @dataclass
 class Fetcher:
-    resolve_dns: bool = True
-    session: requests.Session = field(default_factory=requests.Session)
+    session: requests.Session = field(default_factory=_source_session)
     _last: dict[str, float] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -85,18 +133,16 @@ class Fetcher:
     def get(self, url: str, headers: dict[str, str] | None = None) -> Response:
         hdrs = {"User-Agent": USER_AGENT, **(headers or {})}
         for _ in range(MAX_REDIRECTS + 1):
-            check_url(url, self.resolve_dns)
+            check_url(url)
             self._space(urlsplit(url).hostname or "")
-            r = self.session.get(url, headers=hdrs, timeout=TIMEOUT, stream=True, allow_redirects=False)
-            if r.is_redirect and "location" in r.headers:
-                url = urljoin(url, r.headers["location"])
-                r.close()
-                continue
-            buf = bytearray()
-            for chunk in r.iter_content(65536):
-                buf.extend(chunk)
-                if len(buf) > MAX_BYTES:
-                    r.close()
-                    raise ValueError(f"response exceeds {MAX_BYTES} bytes")
-            return Response(url, r.status_code, {k.lower(): v for k, v in r.headers.items()}, bytes(buf))
+            with self.session.get(url, headers=hdrs, timeout=TIMEOUT, stream=True, allow_redirects=False) as r:
+                if r.is_redirect and "location" in r.headers:
+                    url = urljoin(url, r.headers["location"])
+                    continue
+                buf = bytearray()
+                for chunk in r.iter_content(65536):
+                    buf.extend(chunk)
+                    if len(buf) > MAX_BYTES:
+                        raise ValueError(f"response exceeds {MAX_BYTES} bytes")
+                return Response(url, r.status_code, {k.lower(): v for k, v in r.headers.items()}, bytes(buf))
         raise ValueError("too many redirects")

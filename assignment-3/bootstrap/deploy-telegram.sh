@@ -30,13 +30,14 @@ fi
 case "$action" in
     status) "${compose[@]}" ps; exit ;;
     logs) "${compose[@]}" logs --tail=30 telegram; exit ;;
-    trace) "${compose[@]}" exec -T telegram sh -c 'if [ -f /var/lib/digest/latest-trace.json ]; then cat /var/lib/digest/latest-trace.json; else printf "No briefing trace yet. Run /digest AVB first.\n"; fi'; exit ;;
+    trace) "${compose[@]}" exec -T telegram python -m digest_engine.local_trace; exit ;;
     history) shift; "${compose[@]}" exec -T telegram python -m digest_engine.telegram_history "$@"; exit ;;
 esac
 
 if [[ ! -f .env.telegram ]]; then
     (umask 077; cp .env.telegram.example .env.telegram)
 fi
+chmod 600 .env.telegram
 
 missing=()
 for name in TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID STATE_REPO STATE_TOKEN DIGEST_PASSPHRASE; do

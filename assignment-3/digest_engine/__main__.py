@@ -53,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("init-state")
     i.add_argument("--dir", default=".")
     i.add_argument("--passphrase-stdin", action="store_true")
+    sub.add_parser("protect-cache", help="Encrypt and verify existing GitHub release cache files")
     sub.add_parser("test-x", help="Verify recent search with a single request for up to ten posts")
     p = sub.add_parser("pairing-code")
     p.add_argument("owner")
@@ -67,6 +68,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "pairing-code":
         print(pairing_code(a.owner, a.repo, a.engine))
+        return 0
+
+    if a.cmd == "protect-cache":
+        from .db import release_from_env
+        from .state import open_state, store_from_env
+
+        state = open_state(store_from_env(False), os.environ["DIGEST_PASSPHRASE"])
+        release = release_from_env(state.key)
+        if release is None:
+            raise SystemExit("Set ENGINE_REPO and GITHUB_TOKEN to migrate the release cache.")
+        print(json.dumps({"encrypted_snapshots": release.migrate_plaintext()}))
         return 0
 
     if a.cmd == "test-x":

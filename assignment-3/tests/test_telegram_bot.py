@@ -206,7 +206,7 @@ def test_plain_language_topic_filters_cached_posts_without_a_reply(digest_state,
 
 def test_listener_ignores_other_chats_and_formats_groups(monkeypatch, tmp_path):
     state = Mock(key=bytes(32))
-    trace = tmp_path / "latest-trace.json"
+    trace = tmp_path / "latest-trace.json.enc"
     history = tmp_path / telegram_history.FILENAME
     state.read_dir_docs.return_value = [("avb", {"id": "avb", "name": "AVB"})]
     send = Mock(return_value=20)
@@ -274,7 +274,7 @@ def test_bot_posts_progress_and_final_briefing_separately(monkeypatch, tmp_path)
     telegram_bot.handle_update(state, "token", "123", {
         "update_id": 25, "message": {"chat": {"id": 123, "type": "private"}, "text": "Summarize AVB tweets",
                                      "date": 1798370400},
-    }, db, tmp_path / "latest-trace.json")
+    }, db, tmp_path / "latest-trace.json.enc")
     assert [call.args[2] for call in sent.call_args_list[:4]] == [
         "Step 0/… · Telegram message received", "Finding group…", "Reading posts…", "AVB\n\nStory.",
     ]
@@ -329,7 +329,7 @@ def test_encrypted_history_keeps_exact_request_and_confirmed_pages(monkeypatch, 
                     "date": 1798370400, "reply_to_message": {"message_id": 17}},
     }
     with closing(DB(tmp_path / "bot.db")) as db:
-        telegram_bot.handle_update(digest_state, "token", "123", update, db, tmp_path / "latest-trace.json")
+        telegram_bot.handle_update(digest_state, "token", "123", update, db, tmp_path / "latest-trace.json.enc")
         assert db.x("SELECT name FROM sqlite_master WHERE name='requests'").fetchone() is None
 
     path = tmp_path / "telegram-history.db"

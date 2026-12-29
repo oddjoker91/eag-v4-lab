@@ -68,7 +68,7 @@ def test_cache_upload_failure_leaves_previous_edition_and_captures_in_place(tmp_
     monkeypatch.setattr(build, "ingest_captures", lambda *_: ([], [("captures/device.json.enc", "sha")]))
     release = Mock()
     release.upload.side_effect = RuntimeError("upload failed")
-    monkeypatch.setattr(build, "release_from_env", lambda: release)
+    monkeypatch.setattr(build, "release_from_env", lambda _: release)
 
     window_end = "2026-12-25T16:48:42.123Z"
     with pytest.raises(RuntimeError, match="previous edition is still available"):
@@ -113,7 +113,7 @@ def test_scoped_refresh_only_pulls_requested_sources_and_keeps_other_cached_post
     monkeypatch.setenv("X_TOKEN", "test-token")
     monkeypatch.setattr(build, "store_from_env", Mock())
     monkeypatch.setattr(build, "open_state", lambda *_: state)
-    monkeypatch.setattr(build, "release_from_env", lambda: None)
+    monkeypatch.setattr(build, "release_from_env", lambda _: None)
 
     result = build.run("refresh", window_end=end.isoformat(), source_id=target)
 

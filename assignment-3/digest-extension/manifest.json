@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Digest",
-  "version": "0.1.53",
+  "version": "0.1.54",
   "description": "Your personal daily digest of followed sources, organized into groups.",
   "_key_note": "To pin a stable extension ID, add a top-level \"key\" field with your public key (base64 DER). See README.md > Stable extension ID. Chrome ignores this _key_note field with a harmless warning.",
   "minimum_chrome_version": "116",

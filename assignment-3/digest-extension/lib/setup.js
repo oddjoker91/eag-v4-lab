@@ -71,14 +71,17 @@ export function installUrl() {
  * Verify the app is installed on exactly digest-engine + digest-state, both private.
  * @param {string} token @param {string} owner
  */
-export async function checkRepos(token, owner) {
+export async function checkRepos(token, owner, engine = ENGINE_REPO, state = STATE_REPO) {
+  if ((await getLogin(token)).toLowerCase() !== owner.toLowerCase()) throw new Error('Sign in as the GitHub account that owns these Digest repositories.');
   const inst = (await api(token, 'GET', '/user/installations?per_page=100')).installations || [];
   const mine = inst.find((i) => i.account?.login?.toLowerCase() === owner.toLowerCase());
   if (!mine) throw new Error('The Digest app is not installed yet. Click "Install Digest app on these 2 repos".');
   if (mine.repository_selection === 'all') throw new Error('The app is installed on all your repositories. Open its settings and pick "Only select repositories": digest-engine and digest-state.');
-  const repos = (await api(token, 'GET', `/user/installations/${mine.id}/repositories?per_page=100`)).repositories || [];
+  const installation = await api(token, 'GET', `/user/installations/${mine.id}/repositories?per_page=100`);
+  const repos = installation.repositories || [];
+  if (installation.total_count !== repos.length) throw new Error('The Digest app must only have access to the two private Digest repositories.');
   const names = repos.map((r) => r.name);
-  const want = [ENGINE_REPO, STATE_REPO];
+  const want = [engine, state];
   const missing = want.filter((n) => !names.includes(n));
   const extra = names.filter((n) => !want.includes(n));
   if (missing.length) throw new Error(`The app can't reach: ${missing.join(', ')}. Create the repo (private) and add it to the app installation.`);
@@ -171,6 +174,27 @@ async function setSecrets(token, full, secrets) {
   }
 }
 
+async function validateRuntimeTokens(owner, engine, state, stateToken, dispatchToken) {
+  if (stateToken === dispatchToken || ![stateToken, dispatchToken].every(value => /^github_pat_[A-Za-z0-9_]+$/.test(value || ''))) {
+    throw new Error('Enter two different fine-grained GitHub tokens, each scoped to one Digest repository.');
+  }
+  for (const [token, target, other] of [[stateToken, state, engine], [dispatchToken, engine, state]]) {
+    const repo = await api(token, 'GET', `/repos/${owner}/${target}`, undefined, { allow: [403, 404] });
+    if (repo.private !== true) throw new Error(`The workflow token for ${target} must have access to that private repository.`);
+    const sibling = await api(token, 'GET', `/repos/${owner}/${other}`, undefined, { allow: [403, 404] });
+    if (sibling.status !== 403 && sibling.status !== 404) {
+      throw new Error(`Limit the workflow token for ${target} to that repository only.`);
+    }
+  }
+}
+
+export async function setRuntimeSecrets(token, owner, engine, state, stateToken, dispatchToken) {
+  await checkRepos(token, owner, engine, state);
+  await validateRuntimeTokens(owner, engine, state, stateToken, dispatchToken);
+  await setSecrets(token, `${owner}/${engine}`, { STATE_TOKEN: stateToken });
+  await setSecrets(token, `${owner}/${state}`, { ENGINE_DISPATCH_TOKEN: dispatchToken });
+}
+
 async function setVariables(token, full, vars) {
   for (const [name, value] of Object.entries(vars)) {
     const r = await api(token, 'POST', `/repos/${full}/actions/variables`, { name, value: String(value) }, { allow: [409, 422] });
@@ -181,7 +205,7 @@ async function setVariables(token, full, vars) {
 /* ---------- provisioning ---------- */
 
 /**
- * @typedef {{token:string, passphrase:string, timezone:string, collect?:'on'|'declined', owner?:string, raw?:Uint8Array, kdf?:any, branch?:string}} SetupCtx
+ * @typedef {{token:string, stateToken:string, dispatchToken:string, passphrase:string, timezone:string, collect?:'on'|'declined', owner?:string, raw?:Uint8Array, kdf?:any, branch?:string}} SetupCtx
  */
 
 /** @type {{id:string, label:string, run:(c:SetupCtx)=>Promise<string|void>}[]} */
@@ -191,6 +215,7 @@ export const STEPS = [
     run: async (c) => {
       c.owner = c.owner || (await getLogin(c.token));
       await checkRepos(c.token, c.owner);
+      await validateRuntimeTokens(c.owner, ENGINE_REPO, STATE_REPO, c.stateToken, c.dispatchToken);
       return `${c.owner}: app installed on exactly these 2 private repos`;
     },
   },
@@ -248,8 +273,8 @@ export const STEPS = [
     id: 'secrets', label: 'Store Actions secrets (encrypted by GitHub)',
     run: async (c) => {
       const eng = `${c.owner}/${ENGINE_REPO}`;
-      await setSecrets(c.token, eng, { STATE_TOKEN: c.token, DIGEST_PASSPHRASE: c.passphrase });
-      await setSecrets(c.token, `${c.owner}/${STATE_REPO}`, { ENGINE_DISPATCH_TOKEN: c.token });
+      await setSecrets(c.token, eng, { STATE_TOKEN: c.stateToken, DIGEST_PASSPHRASE: c.passphrase });
+      await setSecrets(c.token, `${c.owner}/${STATE_REPO}`, { ENGINE_DISPATCH_TOKEN: c.dispatchToken });
     },
   },
   {
@@ -278,12 +303,6 @@ export const STEPS = [
     },
   },
 ];
-
-/** Re-point the engine/relay secrets at a new token (Settings → Reconnect). */
-export async function updateTokenSecrets(token, owner, engine = ENGINE_REPO, state = STATE_REPO) {
-  await setSecrets(token, `${owner}/${engine}`, { STATE_TOKEN: token });
-  await setSecrets(token, `${owner}/${state}`, { ENGINE_DISPATCH_TOKEN: token });
-}
 
 /** @param {string} p 0..4 rough strength */
 export function passStrength(p) {

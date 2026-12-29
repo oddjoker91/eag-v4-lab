@@ -132,10 +132,10 @@ export class GitHub {
   }
 
   /** @param {string} path @returns {Promise<string|null>} blob sha or null */
-  async getSha(path) {
+  async getSha(path, signal) {
     const res = await fetch(this.url(path), {
       headers: this.headers('application/vnd.github.object+json'),
-      cache: 'no-store',
+      cache: 'no-store', signal,
     });
     await this.noteExpiry(res);
     if (res.status === 404) return null;
@@ -148,18 +148,18 @@ export class GitHub {
    * Create/replace a file. Retries once on 409/422 after re-reading the sha.
    * @param {string} path @param {string} text @param {string} [message]
    */
-  async put(path, text, message = `digest: update ${path}`) {
+  async put(path, text, message = `digest: update ${path}`, signal) {
     const body = (sha) => JSON.stringify({
       message,
       content: b64encode(new TextEncoder().encode(text)),
       ...(sha ? { sha } : {}),
     });
     for (let attempt = 0; attempt < 2; attempt++) {
-      const sha = await this.getSha(path);
+      const sha = await this.getSha(path, signal);
       const res = await fetch(this.url(path), {
         method: 'PUT',
         headers: this.headers('application/vnd.github+json', { 'Content-Type': 'application/json' }),
-        body: body(sha),
+        body: body(sha), signal,
       });
       await this.noteExpiry(res);
       if (res.ok) { this.mem.delete(path); return; }

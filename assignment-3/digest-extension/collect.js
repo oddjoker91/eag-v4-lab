@@ -28,9 +28,29 @@ export async function getJob() {
   return (await chrome.storage.local.get('collectJob')).collectJob || null;
 }
 
+let collectRun = null;
+let passiveSession = new AbortController();
+let jobWrites = Promise.resolve();
+
+function updateJob(write) {
+  const pending = jobWrites.then(write);
+  jobWrites = pending.catch(() => {});
+  return pending;
+}
+
 /** @param {Job} job */
-async function saveJob(job) {
-  await chrome.storage.local.set({ collectJob: job });
+function saveJob(job, signal) {
+  const snapshot = structuredClone(job);
+  return updateJob(() => {
+    signal?.throwIfAborted();
+    return chrome.storage.local.set({ collectJob: snapshot });
+  });
+}
+
+async function checkUnlocked(signal) {
+  const { rawKey } = await chrome.storage.session.get('rawKey');
+  signal?.throwIfAborted();
+  if (!rawKey) throw new DOMException('Digest is locked', 'AbortError');
 }
 
 /** Build the only URL Collect may open for a source. @returns {string|null} */
@@ -113,7 +133,7 @@ export async function eligiblePlatforms(settings) {
  */
 export async function startCollect(opts = {}) {
   const cur = await getJob();
-  if (cur?.state === 'running') throw new Error('Collect is already running');
+  if (collectRun || cur?.state === 'running') throw new Error('Collect is already running');
   const { lastCollectAt } = await chrome.storage.local.get('lastCollectAt');
   const gap = opts.minIntervalMs ?? MIN_INTERVAL_MS;
   if (!opts.force && !opts.auto && lastCollectAt && Date.now() - Date.parse(lastCollectAt) < gap) {
@@ -150,29 +170,40 @@ export async function startCollect(opts = {}) {
     tabId: null,
     message: '',
   };
-  await chrome.storage.local.set({ lastCollectAt: job.startedAt });
-  await saveJob(job);
+  await updateJob(async () => {
+    await checkUnlocked();
+    if (collectRun || (await getJob())?.state === 'running') throw new Error('Collect is already running');
+    await chrome.storage.local.set({ lastCollectAt: job.startedAt, collectJob: job });
+  });
   runJob().catch(() => {});
   return { jobId: job.id };
 }
 
 export async function cancelCollect() {
-  const job = await getJob();
-  if (job?.state !== 'running') return;
-  job.state = 'cancelled';
-  job.finishedAt = nowIso();
-  job.message = 'Cancelled';
-  await closeTab(job);
-  await saveJob(job);
+  collectRun?.abort();
+  const job = await updateJob(async () => {
+    const job = await getJob();
+    if (job?.state !== 'running') return null;
+    await chrome.storage.local.set({ collectJob: {
+      ...job, state: 'cancelled', finishedAt: nowIso(), message: 'Cancelled', items: [], tabId: null, windowId: null,
+    } });
+    return job;
+  });
+  if (job) await closeTab(job);
+}
+
+export function lockCollect() {
+  passiveSession.abort();
+  passiveSession = new AbortController();
+  return cancelCollect();
 }
 
 /** Called on worker start: close orphan tabs and resume an unfinished run. */
 export async function resumeCollect() {
   const job = await getJob();
-  if (running || job?.state !== 'running') return;
+  if (collectRun || job?.state !== 'running') return;
   await closeTab(job);
-  await saveJob(job);
-  runJob().catch(() => {});
+  return runJob();
 }
 
 /** @param {Job} job */
@@ -188,18 +219,19 @@ async function closeTab(job) {
   }
 }
 
-let running = false;
-
 async function runJob() {
-  if (running) return;
-  running = true;
+  if (collectRun) return;
+  collectRun = new AbortController();
+  const { signal } = collectRun;
+  let job;
   try {
     const s = await getSession();
-    let job = await getJob();
+    job = await getJob();
     if (!job || job.state !== 'running') return;
     if (!s) {
+      job.items = [];
       job.state = 'failed'; job.message = 'Locked: unlock and try again'; job.finishedAt = nowIso();
-      await saveJob(job);
+      await saveJob(job, signal);
       return;
     }
     while (job.index < job.sources.length) {
@@ -208,24 +240,27 @@ async function runJob() {
       const src = job.sources[job.index];
       // Automatic runs stay light: 20-40 s (jittered) between sources.
       if (job.auto && job.index > 0) await new Promise((r) => setTimeout(r, 20_000 + Math.random() * 20_000));
+      await checkUnlocked(signal);
       src.status = 'running';
-      await saveJob(job);
-      await collectOne(job, src);
+      await saveJob(job, signal);
+      await collectOne(job, src, signal);
       await closeTab(job); // one source at a time, closed as soon as it's read
       job.index++;
-      await saveJob(job);
+      await saveJob(job, signal);
     }
     await closeTab(job);
+    await checkUnlocked(signal);
     const items = job.items.slice(0, MAX_ITEMS);
     if (items.length) {
       const ts = new Date().toISOString().replace(/[:.]/g, '-');
-      await writeEnc(s, `captured/${s.deviceId}/${ts}.json.enc`, { v: 1, deviceId: s.deviceId, capturedAt: nowIso(), items });
+      await writeEnc(s, `captured/${s.deviceId}/${ts}.json.enc`, { v: 1, deviceId: s.deviceId, capturedAt: nowIso(), items }, signal);
     }
     if (job.refreshAt || items.length) {
       const request = job.refreshAt
         ? { at: job.refreshAt, by: s.deviceId, reason: 'refresh', manual: true, sourceId: job.sources[0].id }
         : { at: nowIso(), by: s.deviceId, reason: 'collect' };
-      await writePlain(s, 'refresh-request.json', request);
+      await checkUnlocked(signal);
+      await writePlain(s, 'refresh-request.json', request, signal);
       await chrome.storage.local.set({ lastRefreshRequestAt: nowIso() });
       if (job.refreshAt && !(await chrome.storage.session.get('refreshWatch')).refreshWatch) {
         await chrome.storage.session.set({ refreshWatch: { at: job.refreshAt, reason: 'refresh', sourceId: job.sources[0].id } });
@@ -236,26 +271,29 @@ async function runJob() {
     job.state = 'done';
     job.finishedAt = nowIso();
     job.message = items.length ? `Uploaded ${items.length} posts` : 'No new posts';
-    await saveJob(job);
+    await saveJob(job, signal);
     await chrome.storage.local.set({ lastCollect: { at: job.finishedAt, count: items.length } });
     const done = [...new Set(job.sources.filter((x) => x.status === 'done').map((x) => x.platform))];
     if (done.length) await touchDevice(s, { lastCollectAt: Object.fromEntries(done.map((p) => [p, job.finishedAt])) }).catch(() => {});
   } catch (e) {
-    const job = await getJob();
-    if (job) {
+    if (signal.aborted || e?.name === 'AbortError') {
+      await cancelCollect();
+    } else if (job?.state === 'running') {
+      job.items = [];
       await closeTab(job);
       job.state = 'failed'; job.finishedAt = nowIso(); job.message = String(e?.message || e).slice(0, 200);
-      await saveJob(job);
+      await saveJob(job, signal);
     }
   } finally {
-    running = false;
+    if (job) await closeTab(job);
+    collectRun = null;
   }
 }
 
 export { HOSTS };
 
 /** @param {Job} job @param {JobSource} src */
-async function collectOne(job, src) {
+async function collectOne(job, src, signal) {
   const platform = src.platform;
   if (platform !== 'reddit') {
     src.status = 'error'; src.detail = 'X posts are fetched through the API. Use Refresh in Digest.';
@@ -273,8 +311,11 @@ async function collectOne(job, src) {
   const url = collectUrl(platform, src.handle);
   if (!url || !hostAllowed(url, platform)) { src.status = 'error'; src.detail = 'Invalid handle'; return; }
 
-  let result = await redditJson(src.handle);
-  if (!result) result = await readInTab(job, url, platform);
+  await checkUnlocked(signal);
+  let result = await redditJson(src.handle, signal);
+  signal.throwIfAborted();
+  if (!result) result = await readInTab(job, url, platform, signal);
+  signal.throwIfAborted();
 
   const { status, posts } = result;
   if (status === 'login' || status === 'challenge' || status === 'ratelimit') {
@@ -297,17 +338,14 @@ async function collectOne(job, src) {
 }
 
 /** Reddit listing JSON with the user's session. Returns null to fall back to the page reader. */
-async function redditJson(handle) {
+async function redditJson(handle, signal) {
   const m = handle.match(/^(r|u)\/([A-Za-z0-9_-]{2,30})$/);
   if (!m) return null;
   const url = m[1] === 'r'
     ? `https://www.reddit.com/r/${m[2]}/new.json?limit=25`
     : `https://www.reddit.com/user/${m[2]}/submitted.json?limit=25`;
   try {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-    const res = await fetch(url, { credentials: 'include', signal: ctl.signal });
-    clearTimeout(t);
+    const res = await fetch(url, { credentials: 'include', signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) });
     if (res.status === 429) return { status: 'ratelimit', posts: [] };
     if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) return null;
     const j = await res.json();
@@ -335,13 +373,15 @@ async function redditJson(handle) {
  * unfocused window. The approach that works is remembered per platform.
  * @param {Job} job @param {string} url @param {'reddit'} platform
  */
-async function readInTab(job, url, platform) {
+async function readInTab(job, url, platform, signal) {
   const { collectMethod = {} } = await chrome.storage.local.get('collectMethod');
   const order = collectMethod[platform] === 'window' ? ['window', 'tab'] : ['tab', 'window'];
   let last = { status: 'layout', posts: [] };
   for (const method of order) {
-    last = await readWith(job, url, platform, method);
+    await checkUnlocked(signal);
+    last = await readWith(job, url, platform, method, signal);
     await closeTab(job);
+    signal.throwIfAborted();
     if (last.status !== 'layout') {
       if (collectMethod[platform] !== method) await chrome.storage.local.set({ collectMethod: { ...collectMethod, [platform]: method } });
       return last;
@@ -351,20 +391,20 @@ async function readInTab(job, url, platform) {
 }
 
 /** @param {Job} job @param {string} url @param {'reddit'} platform @param {'tab'|'window'} method */
-async function readWith(job, url, platform, method) {
+async function readWith(job, url, platform, method, signal) {
   const deadline = Date.now() + TIMEOUT_MS;
   try {
     if (method === 'window') {
       const win = await chrome.windows.create({ url, state: 'minimized', focused: false, type: 'normal' });
       job.windowId = win.id;
       job.tabId = win.tabs?.[0]?.id ?? null;
-      await saveJob(job);
+      await saveJob(job, signal);
       if (job.tabId == null) return { status: 'layout', posts: [] };
       await chrome.tabs.update(job.tabId, { autoDiscardable: false, muted: true });
     } else {
       const tab = await chrome.tabs.create({ url, active: false });
       job.tabId = tab.id;
-      await saveJob(job);
+      await saveJob(job, signal);
       await chrome.tabs.update(tab.id, { autoDiscardable: false, muted: true });
       const groupId = await chrome.tabs.group({ tabIds: [tab.id] });
       await chrome.tabGroups.update(groupId, { title: 'Digest', collapsed: true });
@@ -373,6 +413,7 @@ async function readWith(job, url, platform, method) {
     await waitComplete(job.tabId, deadline - Date.now());
     const tab = await chrome.tabs.get(job.tabId);
     if (!tab.url || !hostAllowed(tab.url, platform)) return { status: 'layout', posts: [] };
+    await checkUnlocked(signal);
     const exec = chrome.scripting.executeScript({
       target: { tabId: job.tabId },
       func: extractRedditDom,
@@ -405,6 +446,7 @@ export async function passiveTargets(platform) {
 
 /** Validate and queue posts from the passive script; flush at 50 items or after 15 min. */
 export async function queuePassive(platform, posts) {
+  const { signal } = passiveSession;
   const targets = await passiveTargets(platform);
   if (!targets) return 0;
   const ids = new Set(Object.values(targets));
@@ -416,6 +458,7 @@ export async function queuePassive(platform, posts) {
   const { passiveQueue = [] } = await chrome.storage.local.get('passiveQueue');
   const have = new Set(passiveQueue.map((x) => x.platform + ':' + x.externalId));
   const merged = [...passiveQueue, ...items.filter((x) => !have.has(x.platform + ':' + x.externalId))].slice(-MAX_ITEMS);
+  await checkUnlocked(signal);
   await chrome.storage.local.set({ passiveQueue: merged });
   if (merged.length >= PASSIVE_BATCH) await flushPassive();
   else if (!(await chrome.alarms.get('passiveFlush'))) chrome.alarms.create('passiveFlush', { delayInMinutes: PASSIVE_FLUSH_MIN });
@@ -423,13 +466,15 @@ export async function queuePassive(platform, posts) {
 }
 
 export async function flushPassive() {
+  const { signal } = passiveSession;
   const { passiveQueue = [] } = await chrome.storage.local.get('passiveQueue');
   if (!passiveQueue.length) return 0;
   const s = await getSession();
   if (!s) return 0;
   const items = passiveQueue.slice(0, MAX_ITEMS);
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  await writeEnc(s, `captured/${s.deviceId}/${ts}-p.json.enc`, { v: 1, deviceId: s.deviceId, capturedAt: nowIso(), items });
+  await checkUnlocked(signal);
+  await writeEnc(s, `captured/${s.deviceId}/${ts}-p.json.enc`, { v: 1, deviceId: s.deviceId, capturedAt: nowIso(), items }, signal);
   await chrome.storage.local.set({ passiveQueue: passiveQueue.slice(items.length) });
   const at = nowIso();
   await chrome.storage.local.set({ lastCollect: { at, count: items.length, passive: true } });
@@ -437,7 +482,8 @@ export async function flushPassive() {
   await touchDevice(s, { lastCollectAt: Object.fromEntries(plats.map((p) => [p, at])) }).catch(() => {});
   const { lastRefreshRequestAt } = await chrome.storage.local.get('lastRefreshRequestAt');
   if (!lastRefreshRequestAt || Date.now() - Date.parse(lastRefreshRequestAt) > REFRESH_GAP_MS) {
-    await writePlain(s, 'refresh-request.json', { at, by: s.deviceId, reason: 'collect' });
+    await checkUnlocked(signal);
+    await writePlain(s, 'refresh-request.json', { at, by: s.deviceId, reason: 'collect' }, signal);
     await chrome.storage.local.set({ lastRefreshRequestAt: at });
   }
   return items.length;

@@ -39,7 +39,7 @@ GitHub Actions can build editions on a schedule too. With `X_API_ENABLED=manual`
 | Where | What it stores |
 | --- | --- |
 | **Private `digest-state` GitHub repo** | Encrypted editions, followed sources, groups, settings, and read/saved state. Chrome reads the latest edition from here. |
-| **Private engine repo’s `state-db` release** | The engine’s SQLite cache of posts and how far it has fetched. Each run reloads this cache so it can pick up where the last run left off. |
+| **Private engine repo’s `state-db` release** | The engine’s encrypted SQLite cache of posts and how far it has fetched. Each run reloads this cache so it can pick up where the last run left off. |
 | **Mac · `edition-history.db`** | Imported editions, post versions, source links, and search embeddings. Keeps previously imported posts after they drop out of the latest edition. |
 | **Mac · `telegram-history.db`** | What you asked, the reply the bot produced, and whether delivery was confirmed. Request and reply contents are encrypted. |
 | **Mac · `bot.db` (working data)** | Follow-up context, cached AI responses, and AI usage. Separate trace files record the steps and tool results for troubleshooting. |
@@ -85,7 +85,9 @@ When you ask for a **count by source**, the bot checks every eligible cached pos
 ## Get started
 
 1. Download and unzip [the Chrome extension](digest-extension.zip). In `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose the folder with `manifest.json`.
-2. [Create your own GitHub App](digest-extension/README.md#create-the-github-app-once), then enter its Client ID and slug in `digest-extension/lib/config.js`. Reload the extension, open Digest, and choose **Connect to GitHub**. Then click **+ Follow** to add a source and **Refresh** to collect posts. For help with GitHub pairing, see the [Chrome setup guide](digest-extension/README.md).
+2. [Create your own GitHub App](digest-extension/README.md#create-the-github-app-once), then enter its Client ID and slug in `digest-extension/lib/config.js`. Reload the extension, open Digest, and choose **Connect to GitHub**. Setup asks for two repo-scoped workflow tokens. Then click **+ Follow** to add a source and **Refresh** to collect posts. For help with GitHub pairing, see the [Chrome setup guide](digest-extension/README.md).
 3. **Optional Telegram setup.** Tap **Start** in the bot and send it a message. Add `TELEGRAM_BOT_TOKEN` to the engine repo’s Actions secrets, then run **Actions → Digest Telegram setup → find-chat** to get your chat ID. Copy [`.env.telegram.example`](.env.telegram.example) to `.env.telegram` on the Mac and fill in the values. From the repo folder, run `bash bootstrap/deploy-telegram.sh` and try `/groups`.
 
 To update Chrome, extract the new ZIP into the same folder and select **Reload** on the Digest card in `chrome://extensions`.
+
+For existing setups, **Settings → Workflow tokens** replaces the old shared Actions credential. In the private engine repo, **Actions → digest → Run workflow** with reason `protect-cache` encrypts older cache snapshots and verifies each replacement before removing its plaintext copy. This workflow uses no X API reads.

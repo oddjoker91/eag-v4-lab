@@ -1,7 +1,6 @@
 """Run the private Digest Telegram listener with outbound HTTPS only."""
 from __future__ import annotations
 
-import json
 import logging
 import os
 from pathlib import Path
@@ -19,7 +18,7 @@ from .briefing_tools import X_HANDLE_MENTION, BriefingToolError, ConfirmXHandle,
 from .crypto import decrypt_json, encrypt_json
 from .db import DB
 from .llm import CapReached, LLM, ProviderError
-from .local_trace import start_trace_server
+from .local_trace import LATEST_TRACE, migrate_trace, start_trace_server, write_trace
 from .state import State, open_state, store_from_env
 from .telegram import (
     ReplyInput, SourceIndex, TelegramError, TelegramRichRejected, format_source_index, format_telegram_reply,
@@ -194,9 +193,7 @@ def handle_update(state: State, token: str, chat_id: str, update: dict, db: DB, 
         trace_events.append(event)
         if trace_file is not None:
             try:
-                pending = trace_file.with_suffix(".tmp")
-                pending.write_text(json.dumps(trace_events, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                pending.replace(trace_file)
+                write_trace(trace_file, state.key, trace_events)
             except OSError:
                 log.warning("Could not save the local briefing trace.")
 
@@ -336,7 +333,7 @@ def poll(state: State, token: str, chat_id: str, cursor: Path, stop: Event, db: 
             # A new install ignores the backlog from before the bot started.
             if (update.get("message") or {}).get("date", 0) >= started:
                 archive = cursor.with_name(edition_archive.FILENAME) if os.getenv("DIGEST_EDITION_ARCHIVE", "1") != "0" else None
-                handle_update(state, token, chat_id, update, db, cursor.with_name("latest-trace.json"),
+                handle_update(state, token, chat_id, update, db, cursor.with_name(LATEST_TRACE),
                               archive_path=archive, rich_delivery=os.getenv("DIGEST_TELEGRAM_RICH", "1") != "0")
             offset = update_id + 1
             pending = cursor.with_suffix(".tmp")
@@ -387,8 +384,10 @@ def main() -> None:
             Thread(target=sync_archive, args=(archive_state, cursor.with_name(edition_archive.FILENAME), stop),
                    name="digest-edition-archive", daemon=True).start()
         try:
-            dashboard = start_trace_server(cursor.with_name("latest-trace.json"), state.key)
-        except OSError:
+            trace_path = cursor.with_name(LATEST_TRACE)
+            migrate_trace(trace_path, state.key)
+            dashboard = start_trace_server(trace_path, host=os.getenv("DIGEST_TRACE_HOST", "127.0.0.1"))
+        except (OSError, ValueError):
             log.warning("Could not start the local trace dashboard. Telegram commands are still available.")
         log.info("Listening for private Telegram commands.")
         db.mark_interrupted_uncertain()

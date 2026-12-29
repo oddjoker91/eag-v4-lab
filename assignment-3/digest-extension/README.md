@@ -64,7 +64,7 @@ Don't generate a client secret or private key; the extension never uses them.
    Then **Install Digest app on these 2 repos** → choose **Only select repositories** → pick exactly those two.
    **Check** verifies (`GET /user/installations`, `…/{id}/repositories`) that the app reaches exactly those two private
    repos; installed on all repos or on extra repos is an error with a **Re-check** button.
-3. Pick a passphrase of at least 12 characters. Keep it somewhere safe so you can reconnect on another device.
+3. Pick a passphrase of at least 12 characters. Enter two separate [fine-grained GitHub tokens](https://github.com/settings/personal-access-tokens/new). Use **Only select repositories** and grant **Contents: Read and write** on just one repo per token, as labeled in setup.
 4. A checklist runs what `engine/bootstrap/bootstrap.ps1` does. Each step shows ✓/✗ with **Retry**, and every
    step is safe to re-run:
    - re-check the two repos;
@@ -77,18 +77,9 @@ Don't generate a client secret or private key; the extension never uses them.
    - variables: `STATE_REPO` and `TZ` on the engine, and `ENGINE_REPO` on the state repo;
    - start the first edition using `workflow_dispatch` of `digest.yml`.
 
-For Telegram pairing, see [optional Telegram setup](../README.md#get-started).
+For Telegram pairing, see [Get started](../README.md#get-started).
 
-**About the token.** One user-to-server token is used by the extension and stored as `STATE_TOKEN` and
-`ENGINE_DISPATCH_TOKEN`. It only reaches the repos the app is installed on (these two), limited to the permissions above.
-Remaining risk, honestly: it **doesn't expire** (expiry is off so no client secret is needed). Anyone who gets it can push
-code and workflows to these two repos, dispatch runs, overwrite secrets and variables and list secret *names* (not
-values). Your data stays encrypted with your passphrase. If you think it leaked, revoke it at
-https://github.com/settings/apps/authorizations and use **Reconnect**.
-
-Settings → **Reconnect** signs in again and updates both token secrets. **Disconnect GitHub** deletes the token from this
-device (repos and data stay; revoke at github.com/settings/apps/authorizations for a full cut-off). After disconnecting, the
-panel shows setup again; running it again is safe (same passphrase).
+**Workflow credentials.** The browser's GitHub App sign-in is used for provisioning and the Chrome UI. The engine uses its own state-repo token and the relay uses its own engine-repo token. **Settings → Reconnect** renews the browser sign-in. **Settings → Workflow tokens** updates the two Actions secrets separately. Existing installations can use that option to replace the old shared token. Disconnecting clears the browser's local copy. Revoke the old authorization on GitHub once you've verified the new workflow tokens and signed in with a separate browser credential.
 
 ### Updating the bundled engine
 The bundle contains `digest_engine/`, its GitHub workflow, and the state template. When installing a new release, use **Settings → Update engine** if your engine repository has not already been updated.
